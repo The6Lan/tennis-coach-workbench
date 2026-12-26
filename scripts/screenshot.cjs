@@ -9,9 +9,17 @@ app.commandLine.appendSwitch('no-sandbox')
 app.commandLine.appendSwitch('disable-gpu')
 app.disableHardwareAcceleration()
 
-const targets = (process.argv.slice(2).filter((a) => !a.startsWith('-')).length ? process.argv.slice(2).filter((a) => !a.startsWith('-')) : ['home']).map((a) => {
-  const [name, hash = name, w = '1440', h = '960'] = a.split('=')
-  return { name, hash, w: Number(w), h: Number(h) }
+const rawArgs = process.argv.slice(2).filter((a) => !a.startsWith('-'))
+const targets = (rawArgs.length ? rawArgs : ['home=home']).map((arg) => {
+  const i = arg.indexOf('=')
+  const name = arg.slice(0, i); let rest = arg.slice(i + 1)
+  let w = 1440, h = 960
+  const parts = rest.split('=')
+  if (parts.length >= 3 && /^\d+$/.test(parts[parts.length - 1]) && /^\d+$/.test(parts[parts.length - 2])) {
+    h = Number(parts.pop()); w = Number(parts.pop()); rest = parts.join('=')
+  }
+  const [path, query = ''] = rest.split('?')
+  return { name, path, query, w, h }
 })
 
 app.whenReady().then(async () => {
@@ -21,7 +29,8 @@ app.whenReady().then(async () => {
       width: t.w, height: t.h, show: false, backgroundColor: '#F2EFE6',
       webPreferences: { offscreen: true, contextIsolation: true },
     })
-    await win.loadURL(`${BASE}/#${t.hash}`)
+    const url = t.query ? `${BASE}/${t.path}?${t.query}#${t.path}` : `${BASE}/#${t.path}`
+    await win.loadURL(url)
     await new Promise((r) => setTimeout(r, 1300))
     const img = await win.webContents.capturePage()
     const file = path.join(OUT, `${t.name}.png`)

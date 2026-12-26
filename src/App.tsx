@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import {
   CardStatus, Lesson, Student, StudentStatus, cards as demoCards, categories, coachName, lessons as demoLessons,
-  pendingReviewCount, studentById, students as demoStudents, vaultName, writingRules,
+  pendingReviewCount, studentById, students as demoStudents, vaultName, writingRules, cardById,
 } from './data/demo'
 import { Avatar, CourtArt, Icon, StatusPill, Tag, ToastStack } from './components/ui'
 import LessonWorkspace from './components/LessonWorkspace'
@@ -426,9 +426,22 @@ function HomePage({ cards, lessons, pending, onNew, onGo, onOpenLesson }: {
 
 /* ------------------------------- 课次列表 ------------------------------- */
 
+const REQUIRED_KINDS = ['素材', '教练版', '底稿', '学员版'] as const
+const KIND_LABEL: Record<string, string> = { '素材': '原始素材', '教练版': '教练版教案', '底稿': '学员版 json', '学员版': '学员版 docx' }
+const missingKinds = (l: Lesson) => REQUIRED_KINDS.filter((k) => !l.files.some((f) => f.kind === k && f.ok))
+
+type ViewMode = 'student' | 'time' | 'complete' | 'knowledge'
+const VIEW_MODES: { key: ViewMode; label: string; title: string }[] = [
+  { key: 'student', label: '按学员', title: '按学员分组：每位学员下面列他上过的每节课' },
+  { key: 'time', label: '按时间', title: '按日期倒序平铺' },
+  { key: 'complete', label: '按完整度', title: '按资料完整度分组：完整 / 缺件待补' },
+  { key: 'knowledge', label: '按知识产出', title: '按知识产出分组：有知识卡 / 暂无' },
+]
+
 function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (id: string) => void; onNew: () => void }) {
   const [filter, setFilter] = useState<'全部' | '私教' | '团课' | '待确认'>('全部')
-  const [view, setView] = useState<'student' | 'time'>('student')
+  const qView = new URLSearchParams(window.location.search).get('view') as ViewMode | null
+  const [view, setView] = useState<ViewMode>(qView && VIEW_MODES.some((v) => v.key === qView) ? qView : 'student')
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
 
   const shown = lessons.filter((l) => (filter === '全部' ? true : filter === '待确认' ? l.status === '待确认' : l.format === filter))
@@ -442,6 +455,99 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
       return da < db ? 1 : da > db ? -1 : 0
     })
 
+  const switchView = (v: ViewMode) => {
+    setView(v)
+    try {
+      const url = new URL(window.location.href)
+      if (v === 'student') url.searchParams.delete('view'); else url.searchParams.set('view', v)
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+    } catch { /* file:// */ }
+  }
+
+  const cardSummary = (l: Lesson) => {
+    const cs = l.cardIds.map((id) => cardById(id)).filter(Boolean) as { status: string }[]
+    if (!cs.length) return <span className="sg-miss">暂无</span>
+    const pend = cs.filter((c) => c.status === '待验证' || c.status === '待整理').length
+    const ok = cs.filter((c) => c.status === '已验证').length
+    const parts = [`${cs.length} 张卡`]
+    if (pend) parts.push(`待复核 ${pend}`)
+    if (ok) parts.push(`已验证 ${ok}`)
+    return <span>{parts.join(' · ')}</span>
+  }
+
+  const completeGroups = [
+    {
+      key: 'full', title: '资料完整', tone: 'ok', icon: 'check', col4: '资料完整度',
+      sub: '原始素材 · 教练版教案 · 学员版 json · 学员版 docx 四件齐全',
+      cell4: () => <span className="sg-okmark"><Icon name="check" size={11} />四件齐全</span>,
+      items: byTime.filter((l) => missingKinds(l).length === 0),
+    },
+    {
+      key: 'partial', title: '缺件 · 待补', tone: 'warn', icon: 'file', col4: '缺哪件',
+      sub: '缺哪一件在列里标出，点进去可以补（反馈记录按需，不算缺件）',
+      cell4: (l: Lesson) => <span className="sg-miss">缺 {missingKinds(l).map((k) => KIND_LABEL[k]).join('、')}</span>,
+      items: byTime.filter((l) => missingKinds(l).length > 0),
+    },
+  ]
+
+  const knowledgeGroups = [
+    {
+      key: 'has', title: '已产出知识卡', tone: 'cool', icon: 'library', col4: '知识产出',
+      sub: '这节课沉淀出了知识卡候选或已入库卡片；还能看到有几张还在待复核',
+      cell4: cardSummary,
+      items: byTime.filter((l) => l.cardIds.length > 0),
+    },
+    {
+      key: 'none', title: '暂无知识卡', tone: 'gray', icon: 'book', col4: '知识产出',
+      sub: '这节课还没沉淀出卡片，点进去可以补一张（进入复核窗口处理）',
+      cell4: cardSummary,
+      items: byTime.filter((l) => l.cardIds.length === 0),
+    },
+  ]
+
+  const renderGenericGroups = (prefix: string, gs: typeof completeGroups) => (
+    <div className="sg-list">
+      {gs.filter((g) => g.items.length > 0).map((g) => {
+        const ck = `${prefix}:${g.key}`
+        const isOpen = !collapsed[ck]
+        return (
+          <section className={`sg-card ${isOpen ? 'open' : ''}`} key={ck}>
+            <button className="sg-head" onClick={() => setCollapsed((c) => ({ ...c, [ck]: isOpen }))}>
+              <span className={`sg-ic ${g.tone}`}><Icon name={g.icon} size={15} /></span>
+              <div className="sg-name-wrap">
+                <div className="sg-name">{g.title}<span className="sg-level">{g.items.length} 节</span></div>
+                <div className="sg-sub">{g.sub}</div>
+              </div>
+              <span className="sg-count"><b>{g.items.length}</b> 节课</span>
+              <span className={`sg-chev ${isOpen ? 'up' : ''}`}><Icon name="chevron-right" size={16} /></span>
+            </button>
+            {isOpen ? (
+              <div className="sg-body">
+                <div className="sg-col-head">
+                  <span>日期</span><span>课次主题（每节不同）</span><span>形式</span><span>{g.col4}</span><span>状态</span><span />
+                </div>
+                {g.items.map((l) => {
+                  const [, m, d] = l.date.split('-')
+                  return (
+                    <button className="sg-lesson" key={l.id} onClick={() => onOpen(l.id)}>
+                      <span className="sg-date"><b>{d}</b><em>{m} 月 · 2026</em></span>
+                      <span className="sg-ltitle"><b>{l.title}</b><em>{l.date} · {l.duration} 分钟 · {l.tags.join(' / ')}</em></span>
+                      <span><span className="lr-format">{l.format}</span></span>
+                      <span className="sg-files">{g.cell4(l)}</span>
+                      <span><StatusPill status={l.status} /></span>
+                      <span className="sg-arrow"><Icon name="chevron-right" size={15} /></span>
+                    </button>
+                  )
+                })}
+              </div>
+            ) : null}
+          </section>
+        )
+      })}
+      {gs.every((g) => g.items.length === 0) ? <div className="empty-soft">没有符合条件的课次。</div> : null}
+    </div>
+  )
+
   return (
     <div className="page fade-in">
       <div className="home-head">
@@ -449,8 +555,8 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
           <div className="eyebrow">教学工作流</div>
           <h1 className="h-serif home-title">课次</h1>
           <p className="sub">
-            按学员分组：每位学员下面列出他上过的每一节课（一课次一个目录 <span className="mono">学员教案/&lt;学员&gt;/&lt;日期&gt;/</span>）。
-            行里的标题是<strong>那节课的教学主题</strong>，每节课各不相同；点进去看这节课的记录、教案与知识卡。
+            一个课次一个目录 <span className="mono">学员教案/&lt;学员&gt;/&lt;日期&gt;/</span>；右上可切<strong>按学员 / 按时间 / 按完整度 / 按知识产出</strong>四种看法。
+            行里的标题是<strong>那节课的教学主题</strong>（每节不同），点进去看这节课的记录、教案与知识卡。
           </p>
         </div>
         <div className="home-actions">
@@ -462,12 +568,20 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
         {(['全部', '私教', '团课', '待确认'] as const).map((f) => (
           <button key={f} className={`chip-filter ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>{f}</button>
         ))}
-        <span className="muted small filter-count">{shown.length} 节课 · {groups.length} 位学员</span>
+        <span className="muted small filter-count">{shown.length} 节课</span>
         <div className="view-toggle" role="tablist" aria-label="课次视图">
-          <button className={view === 'student' ? 'on' : ''} onClick={() => setView('student')}>按学员</button>
-          <button className={view === 'time' ? 'on' : ''} onClick={() => setView('time')}>按时间</button>
+          {VIEW_MODES.map((v) => (
+            <button key={v.key} title={v.title} className={view === v.key ? 'on' : ''} onClick={() => switchView(v.key)}>{v.label}</button>
+          ))}
         </div>
       </div>
+
+      {view === 'complete' ? (
+        <div className="view-hint">按资料完整度：每节课应有 4 件——原始素材、教练版教案、学员版 json（底稿）、学员版 docx；缺哪件点进去可补。</div>
+      ) : null}
+      {view === 'knowledge' ? (
+        <div className="view-hint">按知识产出：看这节课有没有沉淀出知识卡；「待复核」= 还在待验证 / 待整理里的卡片数。</div>
+      ) : null}
 
       {view === 'student' ? (
         <div className="sg-list">
@@ -519,7 +633,12 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
             )
           })}
         </div>
-      ) : (
+      ) : null}
+
+      {view === 'complete' ? renderGenericGroups('complete', completeGroups) : null}
+      {view === 'knowledge' ? renderGenericGroups('knowledge', knowledgeGroups) : null}
+
+      {view === 'time' ? (
         <div className="lesson-list">
           {byTime.map((l) => {
             const st = studentById(l.studentId)
@@ -543,7 +662,7 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
             )
           })}
         </div>
-      )}
+      ) : null}
     </div>
   )
 }
