@@ -14,7 +14,7 @@ interface Props {
 
 type Decision = 'ok' | 'na'
 
-const RECOMMENDED_BASIS = '阿哲试了两节课，抛球落点明显稳定；学员能自己复述这个要点'
+const RECOMMENDED_BASIS = '这两节课按这个方法试过，学员能做到，下次课再检验一次'
 
 export default function Review({ cards, pendingIds, onChange, toast, standalone = false, onExit, initialId }: Props) {
   const [sessionIds] = useState<string[]>(pendingIds)
@@ -192,7 +192,7 @@ export default function Review({ cards, pendingIds, onChange, toast, standalone 
                 ref={inputRef}
                 rows={2}
                 value={basis}
-                placeholder="例：阿哲试了两节课，抛球落点明显稳定；或「学员能自己复述这个要点」（按 Tab 一键填入）"
+                placeholder="例：这两节课试过有效、学员能复述并做到；或按 Tab 一键填入推荐依据"
                 onChange={(e) => setBasis(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Tab' && !e.shiftKey) {

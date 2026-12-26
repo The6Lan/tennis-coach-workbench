@@ -648,7 +648,7 @@ input:focus, textarea:focus { outline: none; }
 .sg-ltitle { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
 .sg-ltitle b { font-size: 13px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sg-ltitle em { font-style: normal; font-size: 10.8px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sg-files { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-files { font-size: 11px; color: var(--muted); white-space: normal; line-height: 1.45; }
 .sg-arrow { color: #B8B8B0; display: grid; place-items: center; }
 .sg-empty { padding: 14px 16px 16px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line-2); }
 
@@ -715,3 +715,31 @@ input:focus, textarea:focus { outline: none; }
   .rb-cta { flex: 1; }
   .lib-list { max-height: 320px; }
 }
+
+
+/* ---------- M1：真实库数据展示补充 ---------- */
+.live-dot.off { background: #C4C4BC; }
+.raw-excerpt { white-space: pre-line; max-height: 168px; overflow: auto; }
+.doc-table-wrap { overflow-x: auto; margin: 6px 0 10px; }
+.coach-table { font-size: 11.5px; }
+.coach-table th, .coach-table td { vertical-align: top; line-height: 1.6; min-width: 92px; }
+.coach-table td:first-child { white-space: normal; }
+.coach-sub-h { list-style: none; margin: 8px 0 4px -16px !important; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.kp-table { margin: 6px 0 8px; }
+.kp-table th, .kp-table td { font-size: 11.8px; vertical-align: top; }
+.kp-note { font-size: 12px; color: #5A5A53; background: #FAFAF8; border-left: 2px solid #E2E2DA; padding: 6px 10px; border-radius: 0 6px 6px 0; margin: 6px 0 2px; line-height: 1.7; }
+.ld-section p, .rc-field p, .lib-row-q { white-space: pre-line; }
+
+
+/* ---------- M1 启动加载屏 & 表格防换行 ---------- */
+.boot-screen { height: 100vh; display: grid; place-items: center; background: var(--bg); }
+.boot-card { display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; }
+.boot-mark { width: 52px; height: 52px; border-radius: 16px; background: #1D1D1B; color: var(--lime); display: grid; place-items: center; box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .6); }
+.boot-title { font-size: 14px; font-weight: 600; margin-top: 6px; }
+.boot-sub { font-size: 11.5px; color: var(--muted); }
+.boot-bar { width: 156px; height: 3px; border-radius: 3px; background: #E4E4DE; overflow: hidden; margin-top: 8px; }
+.boot-bar span { display: block; width: 40%; height: 100%; border-radius: 3px; background: #1D1D1B; animation: bootslide 1.1s ease-in-out infinite alternate; }
+@keyframes bootslide { from { transform: translateX(-10%); } to { transform: translateX(160%); } }
+
+.tbl th, .tbl td { white-space: nowrap; }
+.tbl td:nth-child(3) { white-space: normal; min-width: 168px; line-height: 1.55; }

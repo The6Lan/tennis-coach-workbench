@@ -39,17 +39,25 @@ export interface KnowledgeCard {
 export interface DocItem {
   tag?: string
   text: string
+  /** 小节标题（如教练版里的「技术目标」） */
+  heading?: boolean
+}
+
+export interface DocTable {
+  headers: string[]
+  rows: string[][]
 }
 
 export interface DocSection {
   title: string
   items: DocItem[]
+  tables?: DocTable[]
 }
 
 export interface StudentDoc {
   summary: string
   goals: string[]
-  keyPoints: { title: string; points: string[] }[]
+  keyPoints: { title: string; points: string[]; table?: DocTable; note?: string }[]
   mistakes: { wrong: string; fix: string }[]
   homework: { title: string; detail: string; standard: string }[]
   closing: string
@@ -69,6 +77,8 @@ export interface Lesson {
   files: { name: string; kind: string; ok: boolean }[]
   coachDoc?: DocSection[]
   studentDoc?: StudentDoc
+  /** 原始素材摘录（真实库读取时填入；没有文件则空） */
+  rawMaterial?: string
   cardIds: string[]
   compliance: string[]
   retrieved: string[]
@@ -438,7 +448,14 @@ export const lessons: Lesson[] = [
   },
 ]
 
-export const writingRules = [
+export interface Rule {
+  id: string
+  text: string
+  status: '生效' | '候选' | '停用'
+  scope: string
+}
+
+export const writingRules: Rule[] = [
   { id: 'R-001', text: '学员版「动作要点」每条先写动作，再写原因；不写「要用力」「别紧张」这类空话。', status: '生效', scope: '学员版' },
   { id: 'R-002', text: '教练版只写课堂出现过的内容；AI 补充的推测单独标【AI 分析】，不混进教练判断。', status: '生效', scope: '都适用' },
   { id: 'R-003', text: '学员版课后练习每项必须有可判断的达标标准，不写「多练几次」。', status: '生效', scope: '学员版' },

@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { CardStatus, KnowledgeCard, Lesson, Student, StudentStatus, categories } from './data/demo'
 import {
-  CardStatus, Lesson, Student, StudentStatus, cards as demoCards, categories, coachName, lessons as demoLessons,
-  pendingReviewCount, studentById, students as demoStudents, vaultName, writingRules, cardById,
-} from './data/demo'
+  Dataset, cardById, getDataset, getStudents, pendingReviewCount, setDataset, studentById,
+} from './data/store'
 import { Avatar, CourtArt, Icon, StatusPill, Tag, ToastStack } from './components/ui'
 import LessonWorkspace from './components/LessonWorkspace'
 import Review from './components/Review'
@@ -36,8 +36,12 @@ export default function App() {
   const hashPage = window.location.hash.replace('#', '')
   const initialPage: Page = (['home', 'lessons', 'lesson', 'students', 'library', 'capture', 'settings'] as string[]).includes(hashPage)
     ? (hashPage as Page) : 'home'
-  const [cards, setCards] = useState(demoCards)
-  const [lessons, setLessons] = useState<Lesson[]>(demoLessons)
+  const [ds, setDs] = useState<Dataset>(() => getDataset())
+  const cards = ds.cards
+  const lessons = ds.lessons
+  const writingRules = ds.rules
+  const coachName = ds.coachName
+  const vaultName = ds.vaultName
   const [page, setPage] = useState<Page>(standalone ? 'review' : initialPage)
   const [lessonId, setLessonId] = useState('l2')
   const [studentId, setStudentId] = useState('s1')
@@ -45,6 +49,44 @@ export default function App() {
   const [reviewSeed, setReviewSeed] = useState<string | undefined>(undefined)
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([])
   const [modalOpen, setModalOpen] = useState(false)
+
+  const commit = (patch: Partial<Dataset>) => {
+    const next: Dataset = { ...getDataset(), ...patch }
+    setDataset(next)
+    setDs(next)
+  }
+
+  // M1：Electron 里一进来就只读加载真实 Obsidian 库（浏览器预览无桥接，继续用演示数据）
+  // 加载期间先不渲染业务页面，避免复核 session / 选中项按演示数据初始化后被替换成真实数据（张数对不上）
+  const [loadState, setLoadState] = useState<'demo' | 'loading' | 'vault' | 'error'>(() => (getDataset().source === 'vault' ? 'vault' : 'demo'))
+  const [booted, setBooted] = useState(() => {
+    if (getDataset().source === 'vault') return true
+    const bridge = (window as unknown as { workbench?: any }).workbench
+    return !bridge?.loadVault
+  })
+  useEffect(() => {
+    if (ds.source === 'vault') return
+    const bridge = (window as unknown as { workbench?: any }).workbench
+    if (!bridge?.loadVault) return
+    setLoadState('loading')
+    bridge.loadVault().then((res: any) => {
+      if (res?.ok && res.dataset) {
+        const d = res.dataset as Dataset
+        setDataset(d)
+        setDs(d)
+        setLoadState('vault')
+      } else {
+        setLoadState('error')
+        toast(`读取真实库失败：${res?.error ?? '未知错误'}（先用演示数据）`)
+      }
+      setBooted(true)
+    }).catch((e: any) => {
+      setLoadState('error')
+      toast(`读取真实库失败：${String(e?.message ?? e)}（先用演示数据）`)
+      setBooted(true)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const pendingIds = useMemo(() => cards.filter((c) => c.status === '待验证' || c.status === '待整理').map((c) => c.id), [cards])
   const pendingCount = pendingReviewCount(cards)
@@ -74,8 +116,8 @@ export default function App() {
   }
 
   const onCardChange = (id: string, status: CardStatus, basis: string) => {
-    setCards((cs) =>
-      cs.map((c) => {
+    commit({
+      cards: getDataset().cards.map((c) => {
         if (c.id !== id) return c
         const today = '2026-12-26'
         const line = status === '已验证'
@@ -92,11 +134,11 @@ export default function App() {
           revised: c.revised ? `${c.revised}；${line}` : line,
         }
       }),
-    )
+    })
   }
 
   const onLessonStatus = (id: string, status: Lesson['status']) => {
-    setLessons((ls) => ls.map((l) => (l.id === id ? { ...l, status } : l)))
+    commit({ lessons: getDataset().lessons.map((l) => (l.id === id ? { ...l, status } : l)) })
   }
 
   const createLessons = (studentIds: string[], date: string, title: string) => {
@@ -123,7 +165,7 @@ export default function App() {
         retrieved: ['k7'],
       }
     })
-    setLessons((ls) => [...created, ...ls])
+    commit({ lessons: [...created, ...getDataset().lessons] })
     setModalOpen(false)
     if (created.length) openLesson(created[0].id)
     toast(isGroup ? `已为 ${studentIds.length} 名学员各建一条课次（团课 · 同内容仅姓名不同）` : '已创建课次，正在生成全套（演示）')
@@ -140,6 +182,19 @@ export default function App() {
       try { window.location.hash = '#home' } catch { /* ignore */ }
       window.location.reload()
     }
+  }
+
+  if (!booted) {
+    return (
+      <div className="boot-screen">
+        <div className="boot-card">
+          <div className="boot-mark"><Icon name="ball" size={26} /></div>
+          <div className="boot-title">正在读取本地 Obsidian 库…</div>
+          <div className="boot-sub">只读加载 · 不会修改库内文件</div>
+          <div className="boot-bar"><span /></div>
+        </div>
+      </div>
+    )
   }
 
   if (standalone) {
@@ -185,9 +240,11 @@ export default function App() {
 
         <div className="side-foot">
           <div className="vault-card">
-            <div className="vault-top"><span className="live-dot" />本地 Obsidian 库</div>
+            <div className="vault-top"><span className={`live-dot ${ds.source === 'vault' ? '' : 'off'}`} />本地 Obsidian 库{ds.source === 'vault' ? ' · 只读' : ''}</div>
             <div className="vault-name"><Icon name="folder" size={14} /> {vaultName}</div>
-            <div className="vault-meta">已连接 · {lessons.length} 课次 · {cards.length} 卡片</div>
+            <div className="vault-meta">
+              {ds.source === 'vault' ? '真实数据' : loadState === 'loading' ? '加载真实库…' : '演示数据（未接入库）'} · {lessons.length} 课次 · {cards.length} 卡片
+            </div>
           </div>
           <div className="profile">
             <Avatar name={coachName} color="#1D1D1B" size={28} />
@@ -269,168 +326,14 @@ export default function App() {
             </div>
           ) : null}
 
-          {page === 'capture' ? <CapturePage toast={toast} onAdded={(c) => setCards((cs) => [c, ...cs])} /> : null}
+          {page === 'capture' ? <CapturePage toast={toast} onAdded={(c) => commit({ cards: [c, ...getDataset().cards] })} /> : null}
 
-          {page === 'settings' ? <SettingsPage toast={toast} /> : null}
+          {page === 'settings' ? <SettingsPage toast={toast} dataset={ds} /> : null}
         </div>
       </main>
 
       {modalOpen ? <NewLessonModal onClose={() => setModalOpen(false)} onCreate={createLessons} /> : null}
       {toastLayer}
-    </div>
-  )
-}
-
-/* ------------------------------- 首页 ------------------------------- */
-
-function HomePage({ cards, lessons, pending, onNew, onGo, onOpenLesson }: {
-  cards: typeof demoCards
-  lessons: Lesson[]
-  pending: number
-  onNew: () => void
-  onGo: (p: Page) => void
-  onOpenLesson: (id: string) => void
-}) {
-  const [todos, setTodos] = useState([
-    { id: 1, text: '复核 3 张「待验证」卡片', meta: '复核窗口', done: false },
-    { id: 2, text: '确认「反手引拍时机」学员版落盘', meta: '课次 · 小林', done: false },
-    { id: 3, text: '给阿哲写下一份教案：发球节奏衔接', meta: '课前 · 12-27', done: false },
-  ])
-  const active = demoStudents.filter((s) => s.status === '在训').length
-  const locked = lessons.filter((l) => l.status === '已落盘').length
-  const verified = cards.filter((c) => c.status === '已验证').length
-  const recent = [...lessons].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 4)
-  const byCat = categories.map((c) => ({ name: c, n: cards.filter((k) => k.category === c).length }))
-  const maxCat = Math.max(...byCat.map((x) => x.n))
-
-  return (
-    <div className="page fade-in">
-      <div className="home-head">
-        <div>
-          <div className="eyebrow">2026 年 12 月 26 日 · 周六</div>
-          <h1 className="h-serif home-title">下午好，{coachName}</h1>
-          <p className="sub">今天有 1 节私教课；{pending} 张知识卡等你复核，确认有效前先写一句依据。</p>
-        </div>
-        <div className="home-actions">
-          <button className="btn ghost" onClick={() => onGo('review')}>进入复核 <Icon name="arrow-right" size={14} /></button>
-          <button className="btn primary" onClick={onNew}><Icon name="plus" size={15} />新建课次</button>
-        </div>
-      </div>
-
-      <div className="stat-grid">
-        <div className="stat-card">
-          <div className="stat-ic"><Icon name="users" size={17} /></div>
-          <div className="stat-label">在训学员</div>
-          <div className="stat-num">{active}<span className="stat-unit"> 位</span></div>
-          <div className="stat-foot">停课 1 位 · 本月 +1 位</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-ic"><Icon name="lessons" size={17} /></div>
-          <div className="stat-label">已落盘课次</div>
-          <div className="stat-num">{locked}<span className="stat-unit"> / {lessons.length}</span></div>
-          <div className="stat-foot">1 条待确认 · 本周 3 节</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-ic"><Icon name="library" size={17} /></div>
-          <div className="stat-label">知识卡片</div>
-          <div className="stat-num">{cards.length}<span className="stat-unit"> 张</span></div>
-          <div className="stat-foot">已验证 {verified} 张 · 五类归档</div>
-        </div>
-        <div className="stat-card accent">
-          <div className="stat-ic"><Icon name="review" size={17} /></div>
-          <div className="stat-label">待复核</div>
-          <div className="stat-num">{pending}<span className="stat-unit"> 张</span></div>
-          <div className="stat-foot">待验证 / 待整理 · 最早 12-17</div>
-          <span className="stat-arrow" onClick={() => onGo('review')}><Icon name="arrow-right" size={15} /></span>
-        </div>
-      </div>
-
-      <div className="home-grid">
-        <div className="home-main">
-          <div className="sec-head">
-            <h2 className="h-serif h2">最近课次</h2>
-            <button className="link-btn" onClick={() => onGo('lessons')}>全部课次 <Icon name="arrow-right" size={13} /></button>
-          </div>
-          <div className="lesson-grid">
-            {recent.map((l, i) => {
-              const st = studentById(l.studentId)
-              return (
-                <button className="lesson-card" key={l.id} onClick={() => onOpenLesson(l.id)}>
-                  <div className="lesson-cover">
-                    <CourtArt tone={i} label={l.date.slice(5).replace('-', '.')} />
-                    <span className="lesson-format">{l.format}</span>
-                  </div>
-                  <div className="lesson-body">
-                    <div className="lesson-meta">
-                      <Avatar name={st.name} color={st.color} size={20} />
-                      <span>{st.name}</span><span className="dot-sep">·</span><span>{l.duration} 分钟</span>
-                    </div>
-                    <div className="lesson-title">{l.title}</div>
-                    <div className="tags">{l.tags.slice(0, 3).map((t) => <Tag key={t} text={t} />)}</div>
-                    <div className="lesson-foot">
-                      <span className="muted small">{l.files.length} 个文件 · {l.cardIds.length} 张卡</span>
-                      <StatusPill status={l.status} />
-                    </div>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        <div className="home-rail">
-          <div className="card focus-card">
-            <div className="card-head">
-              <span className="card-title">今天的重点</span>
-              <span className="muted small">{todos.filter((t) => t.done).length}/{todos.length}</span>
-            </div>
-            {todos.map((t) => (
-              <button
-                key={t.id}
-                className={`todo ${t.done ? 'done' : ''}`}
-                onClick={() => setTodos((ts) => ts.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))}
-              >
-                <span className="todo-check"><Icon name="check" size={12} /></span>
-                <span className="todo-text">{t.text}</span>
-                <span className="todo-meta">{t.meta}</span>
-              </button>
-            ))}
-            <button className="todo-add" onClick={() => onGo('lessons')}>＋ 从课次里挑一件来做</button>
-          </div>
-
-          <div className="card">
-            <div className="card-head">
-              <span className="card-title">知识库分布</span>
-              <span className="muted small">{cards.length} 张</span>
-            </div>
-            <div className="bars">
-              {byCat.map((b) => (
-                <div className="bar-row" key={b.name}>
-                  <span className="bar-name">{b.name.replace('与', '·')}</span>
-                  <span className="bar-track"><span className="bar-fill" style={{ width: `${Math.round((b.n / maxCat) * 100)}%` }} /></span>
-                  <span className="bar-n">{b.n}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="card">
-            <div className="card-head">
-              <span className="card-title">写作规则</span>
-              <span className="muted small">生效 {writingRules.filter((r) => r.status === '生效').length} · 候选 {writingRules.filter((r) => r.status === '候选').length}</span>
-            </div>
-            <div className="rule-list">
-              {writingRules.slice(0, 3).map((r) => (
-                <div className="rule-row" key={r.id}>
-                  <span className="rule-id">{r.id}</span>
-                  <span className="rule-text">{r.text}</span>
-                </div>
-              ))}
-            </div>
-            <div className="rule-foot">生成前全部生效规则强制注入；候选不执行。</div>
-          </div>
-        </div>
-      </div>
     </div>
   )
 }
@@ -456,7 +359,7 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
 
   const shown = lessons
   const byTime = [...shown].sort((a, b) => (a.date < b.date ? 1 : -1))
-  const groups = demoStudents
+  const groups = getStudents()
     .map((st) => ({ st, items: byTime.filter((l) => l.studentId === st.id) }))
     .sort((a, b) => {
       const da = a.items[0]?.date ?? ''
@@ -624,7 +527,7 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
                           <span className="sg-date"><b>{d}</b><em>{m} 月 · 2026</em></span>
                           <span className="sg-ltitle"><b>{l.title}</b><em>{l.date} · {l.duration} 分钟 · {l.tags.join(' / ')}</em></span>
                           <span><span className="lr-format">{l.format}</span></span>
-                          <span className="sg-files">{l.files.length} 文件 · {l.cardIds.length} 卡</span>
+                          <span className="sg-files">{l.files.filter((f) => f.ok).length} 文件 · {l.cardIds.length} 卡</span>
                           <span><StatusPill status={l.status} /></span>
                           <span className="sg-arrow"><Icon name="chevron-right" size={15} /></span>
                         </button>
@@ -657,7 +560,7 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
                   <div className="lr-meta">
                     <Avatar name={st.name} color={st.color} size={18} /><span>{st.name}</span>
                     <span className="dot-sep">·</span><span>{l.duration} 分钟</span>
-                    <span className="dot-sep">·</span><span>{l.files.length} 个文件</span>
+                    <span className="dot-sep">·</span><span>{l.files.filter((f) => f.ok).length} 个文件</span>
                     {l.cardIds.length ? <><span className="dot-sep">·</span><span>{l.cardIds.length} 张卡</span></> : null}
                   </div>
                 </div>
@@ -689,7 +592,7 @@ function StudentsPage({ lessons, selectedId, onSelect, onOpenLesson }: {
         <div>
           <div className="eyebrow">学员台账</div>
           <h1 className="h-serif home-title">学员</h1>
-          <p className="sub">累计次数 = 已落盘课次数（私教 + 团课都算）；水平与状态由你手填，其余自动统计。</p>
+          <p className="sub">累计次数、最近一次课、首次上课由读库自动统计（私教 / 团课都算）；水平、初学起点、状态来自 学员档案 里的同名笔记，没填就显示「待标注 / 待补充」。</p>
         </div>
       </div>
       <div className="students-grid">
@@ -699,8 +602,8 @@ function StudentsPage({ lessons, selectedId, onSelect, onOpenLesson }: {
               <tr><th>学员</th><th>水平</th><th>初学起点</th><th>状态</th><th className="num">累计次数</th><th>最近一次课</th><th>首次上课</th></tr>
             </thead>
             <tbody>
-              {demoStudents.map((s) => (
-                <tr key={s.id} className={s.id === selectedId ? 'selected' : ''} onClick={() => onSelect(s.id)}>
+              {getStudents().map((s) => (
+                <tr key={s.id} className={sel && s.id === sel.id ? 'selected' : ''} onClick={() => onSelect(s.id)}>
                   <td><span className="cell-user"><Avatar name={s.name} color={s.color} size={26} /><span className="cell-name">{s.name}</span></span></td>
                   <td>{s.level}</td>
                   <td className="muted">{s.startPoint}</td>
@@ -747,7 +650,7 @@ function StudentsPage({ lessons, selectedId, onSelect, onOpenLesson }: {
 /* ------------------------------- 知识库 ------------------------------- */
 
 function LibraryPage({ cards, selectedId, onSelect, onReview, onStandaloneReview }: {
-  cards: typeof demoCards
+  cards: KnowledgeCard[]
   selectedId: string
   onSelect: (id: string) => void
   onReview: (cardId?: string) => void
@@ -1008,14 +911,19 @@ function CapturePage({ toast, onAdded }: { toast: (t: string) => void; onAdded: 
 
 /* ------------------------------- 设置 ------------------------------- */
 
-function SettingsPage({ toast }: { toast: (t: string) => void }) {
+function SettingsPage({ toast, dataset }: { toast: (t: string) => void; dataset: Dataset }) {
   const [vaultPath, setVaultPath] = useState('~/Documents/Obsidian/网球🎾教学')
+  const [version, setVersion] = useState('1.3.0')
   const [baseUrl, setBaseUrl] = useState('')
   const [model, setModel] = useState('')
   const [key, setKey] = useState('')
   useEffect(() => {
-    wb?.info?.().then((i: any) => { if (i?.vaultPath) setVaultPath(i.vaultPath) }).catch(() => {})
+    wb?.info?.().then((i: any) => {
+      if (i?.vaultPath) setVaultPath(i.vaultPath)
+      if (i?.version) setVersion(String(i.version))
+    }).catch(() => {})
   }, [])
+  const isVault = dataset.source === 'vault'
   return (
     <div className="page fade-in">
       <div className="home-head">
@@ -1027,9 +935,9 @@ function SettingsPage({ toast }: { toast: (t: string) => void }) {
       </div>
       <div className="settings-grid">
         <div className="card set-card span2">
-          <div className="card-head"><span className="card-title"><Icon name="folder" size={15} /> Obsidian 库（唯一数据源）</span><span className="conn-ok"><span className="live-dot" />已连接</span></div>
+          <div className="card-head"><span className="card-title"><Icon name="folder" size={15} /> Obsidian 库（唯一数据源）</span><span className="conn-ok"><span className={`live-dot ${isVault ? '' : 'off'}`} />{isVault ? '已连接 · 只读（M1）' : '未接入真实库（演示数据）'}</span></div>
           <div className="path-row"><input readOnly value={vaultPath} /><button className="btn ghost" onClick={() => wb?.openVault?.()}>打开目录</button><button className="btn ghost" onClick={() => wb?.chooseVault?.().then((r: any) => { if (r?.ok) setVaultPath(r.vaultPath); else if (!wb) toast('浏览器预览模式下不可选目录') })}>更换…</button></div>
-          <div className="field-hint">App 直接读写该目录；课次在 <span className="mono">学员教案/&lt;学员&gt;/&lt;日期&gt;/</span>，卡片与规则在 <span className="mono">教学分析与改进/</span>。</div>
+          <div className="field-hint">M1 只读取该目录、不写任何文件；已读到 {dataset.lessons.length} 课次 · {dataset.students.length} 学员 · {dataset.cards.length} 卡片。课次在 <span className="mono">学员教案/&lt;学员&gt;/&lt;日期&gt;/</span>，卡片与规则在 <span className="mono">教学分析与改进/</span>。</div>
         </div>
 
         <div className="card set-card">
@@ -1057,11 +965,11 @@ function SettingsPage({ toast }: { toast: (t: string) => void }) {
         </div>
 
         <div className="card set-card">
-          <div className="card-head"><span className="card-title"><Icon name="clock" size={15} /> 版本与备份</span><span className="muted small">版本：v1.0.0（演示数据）</span></div>
+          <div className="card-head"><span className="card-title"><Icon name="clock" size={15} /> 版本与备份</span><span className="muted small">版本：v{version} · {isVault ? '读取真实库（只读）' : '演示数据'}</span></div>
           <div className="kv"><span>App 仓库</span><b className="mono">github.com/The6Lan/tennis-coach-workbench</b></div>
           <div className="kv"><span>Obsidian 库仓库</span><b className="mono">github.com/The6Lan/tennis-teaching-vault（私有）</b></div>
           <div className="kv"><span>版本规则</span><b>不存 vN 快照 · 只留最终 json + docx</b></div>
-          <div className="form-actions"><button className="btn ghost" onClick={() => toast('演示版：备份与迁移工具在 S1 阶段接入')}>备份 / 迁移工具</button></div>
+          <div className="form-actions"><button className="btn ghost" onClick={() => toast('M1 只读阶段：写盘 / 迁移在 M2、M4 接入')}>备份 / 迁移工具</button></div>
         </div>
       </div>
     </div>
@@ -1091,7 +999,7 @@ function NewLessonModal({ onClose, onCreate }: {
           <div className="field">
             <label>学员 <span className="hint">选 2 名及以上按团课处理：为每人各建一条独立课次，学员版仅姓名不同</span></label>
             <div className="pick-row">
-              {demoStudents.filter((s) => s.status === '在训').map((s) => (
+              {getStudents().filter((s) => s.status === '在训').map((s) => (
                 <button key={s.id} className={`pick-chip ${picked.includes(s.id) ? 'on' : ''}`} onClick={() => toggle(s.id)}>
                   <Avatar name={s.name} color={s.color} size={20} />{s.name}
                 </button>

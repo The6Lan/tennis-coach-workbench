@@ -1,7 +1,8 @@
 import React, { useState } from 'react'
 import { Avatar, Icon, StatusPill } from './ui'
-import { cardById, categories, coachName, studentById, writingRules } from '../data/demo'
+import { categories } from '../data/demo'
 import type { KnowledgeCard, Lesson } from '../data/demo'
+import { getDataset, getRules, getStudents, studentById } from '../data/store'
 
 interface Props {
   cards: KnowledgeCard[]
@@ -12,30 +13,72 @@ interface Props {
   onOpenLesson: (id: string) => void
 }
 
+const REQUIRED: { kind: string; label: string }[] = [
+  { kind: '素材', label: '原始素材' },
+  { kind: '教练版', label: '教练版' },
+  { kind: '底稿', label: '学员版 json' },
+  { kind: '学员版', label: '学员版 docx' },
+]
+
+function missingOf(l: Lesson) {
+  return REQUIRED.filter((r) => !l.files.some((f) => f.kind === r.kind && f.ok)).map((r) => r.label)
+}
+
+function shortDate(date: string) {
+  const [, m, d] = date.split('-')
+  return m && d ? `${m}-${d}` : date
+}
+
 export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLesson }: Props) {
-  const [todos, setTodos] = useState([
-    { id: 1, text: '复核 3 张「待验证」卡片', meta: '复核窗口', done: false },
-    { id: 2, text: '确认「反手引拍时机」学员版落盘', meta: '小林 · 12-24', done: false },
-    { id: 3, text: '给阿哲写下一份教案：发球节奏衔接', meta: '课前 · 12-27', done: false },
-  ])
-  const active = 5
+  const dataset = getDataset()
+  const rules = getRules()
+  const students = getStudents()
+  const [doneMap, setDoneMap] = useState<Record<string, boolean>>({})
+
+  const active = students.filter((s) => s.status === '在训').length
   const locked = lessons.filter((l) => l.status === '已落盘').length
   const verified = cards.filter((c) => c.status === '已验证').length
   const recent = [...lessons].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5)
   const byCat = categories.map((c) => ({ name: c, n: cards.filter((k) => k.category === c).length }))
-  const maxCat = Math.max(...byCat.map((x) => x.n))
-  const done = todos.filter((t) => t.done).length
-  const pct = Math.round((done / todos.length) * 100)
+  const maxCat = Math.max(1, ...byCat.map((x) => x.n))
+
+  const latest = recent[0]
+  const incomplete = [...lessons].sort((a, b) => (a.date < b.date ? 1 : -1)).find((l) => missingOf(l).length > 0)
+  const todos: { id: string; text: string; meta: string }[] = []
+  if (pending > 0) todos.push({ id: 'review', text: `复核 ${pending} 张待复核卡片`, meta: '知识库 · 复核面板' })
+  if (incomplete) {
+    const st = studentById(incomplete.studentId)
+    todos.push({
+      id: `fill-${incomplete.id}`,
+      text: `补齐 ${st?.name ?? ''} ${shortDate(incomplete.date)}「${incomplete.title}」缺的 ${missingOf(incomplete).join('、')}`,
+      meta: '课次 · 缺件',
+    })
+  }
+  if (latest) {
+    const st = studentById(latest.studentId)
+    todos.push({ id: `recent-${latest.id}`, text: `回顾最近一节课：${st?.name ?? ''} ${shortDate(latest.date)}「${latest.title}」`, meta: '课次 · 已落盘' })
+  }
+  const done = todos.filter((t) => doneMap[t.id]).length
+  const pct = todos.length ? Math.round((done / todos.length) * 100) : 0
+
+  const now = new Date()
+  const week = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][now.getDay()]
+  const dateLabel = `${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 · ${week}`
+  const h = now.getHours()
+  const greet = h < 6 ? '夜深了' : h < 12 ? '上午好' : h < 14 ? '中午好' : h < 18 ? '下午好' : '晚上好'
 
   return (
     <div className="page hv-page fade-in">
       <div className="hv-head">
         <div>
-          <div className="hv-date">2026 年 12 月 26 日 · 周六</div>
-          <h1 className="hv-greet">下午好，{coachName}</h1>
+          <div className="hv-date">{dateLabel}</div>
+          <h1 className="hv-greet">{greet}，{dataset.coachName}</h1>
         </div>
         <div className="hv-head-right">
-          <span className="hv-head-chip"><span className="live-dot dark" />本地库已连接</span>
+          <span className="hv-head-chip">
+            <span className={`live-dot dark ${dataset.source === 'vault' ? '' : 'off'}`} />
+            {dataset.source === 'vault' ? '本地库已连接 · 只读' : '演示数据（未接入库）'}
+          </span>
         </div>
       </div>
 
@@ -44,7 +87,7 @@ export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLes
           <span className="hero-ic"><Icon name="sparkles" size={17} /></span>
           <textarea
             rows={1}
-            placeholder="今天想做点什么？比如：把 12-24 小林那节课整理成教练版和学员版"
+            placeholder="今天想做点什么？比如：把最近一节课整理成教练版和学员版"
             onFocus={(e) => e.currentTarget.blur()}
             readOnly
           />
@@ -52,7 +95,7 @@ export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLes
         <div className="hero-foot">
           <div className="hero-chips">
             <button className="hero-chip" onClick={onNew}><Icon name="plus" size={13} />新建课次</button>
-            <button className="hero-chip" onClick={() => onGo('review')}><Icon name="review" size={13} />复核 {pending} 张卡片</button>
+            <button className="hero-chip" onClick={() => onGo('library')}><Icon name="review" size={13} />复核 {pending} 张卡片</button>
             <button className="hero-chip" onClick={() => onGo('capture')}><Icon name="pen" size={13} />记一条知识</button>
           </div>
           <button className="hero-send" onClick={onNew}>开始整理 <Icon name="arrow-right" size={14} /></button>
@@ -72,7 +115,7 @@ export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLes
           <div className="metric-n">{cards.length}</div>
           <div className="metric-l">知识卡片 · 已验证 {verified}</div>
         </div>
-        <button className="metric metric-btn" onClick={() => onGo('review')}>
+        <button className="metric metric-btn" onClick={() => onGo('library')}>
           <div className="metric-n">{pending}<span className="metric-arrow"><Icon name="arrow-right" size={15} /></span></div>
           <div className="metric-l">待复核 · 待验证 / 待整理</div>
         </button>
@@ -88,8 +131,10 @@ export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLes
             <div className="htable-head">
               <span>课次</span><span>学员</span><span>形式</span><span>产物</span><span>状态</span>
             </div>
+            {recent.length === 0 ? <div className="empty-soft">库里还没有课次记录。</div> : null}
             {recent.map((l) => {
               const st = studentById(l.studentId)
+              if (!st) return null
               return (
                 <button className="htable-row" key={l.id} onClick={() => onOpenLesson(l.id)}>
                   <span className="ht-cell ht-title">
@@ -98,7 +143,7 @@ export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLes
                   </span>
                   <span className="ht-cell ht-student"><Avatar name={st.name} color={st.color} size={20} /><span>{st.name}</span></span>
                   <span className="ht-cell"><span className="fmt-badge">{l.format}</span></span>
-                  <span className="ht-cell ht-files">{l.files.length} 文件 · {l.cardIds.length} 卡</span>
+                  <span className="ht-cell ht-files">{l.files.filter((f) => f.ok).length} 文件 · {l.cardIds.length} 卡</span>
                   <span className="ht-cell"><StatusPill status={l.status} /></span>
                 </button>
               )
@@ -118,11 +163,12 @@ export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLes
             <p className="ring-text">给今天留一个重点：<br />复核、落盘、写下一份教案。</p>
           </div>
           <div className="plan-list">
+            {todos.length === 0 ? <div className="empty-soft">今天没有待办：没有待复核卡片，也没有缺件课次。</div> : null}
             {todos.map((t) => (
               <button
                 key={t.id}
-                className={`plan-item ${t.done ? 'done' : ''}`}
-                onClick={() => setTodos((ts) => ts.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))}
+                className={`plan-item ${doneMap[t.id] ? 'done' : ''}`}
+                onClick={() => setDoneMap((m) => ({ ...m, [t.id]: !m[t.id] }))}
               >
                 <span className="todo-check"><Icon name="check" size={11} /></span>
                 <span className="plan-item-text">{t.text}</span>
@@ -153,10 +199,11 @@ export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLes
         <section className="panel">
           <div className="panel-head">
             <h2>写作规则</h2>
-            <span className="panel-sub">生效 {writingRules.filter((r) => r.status === '生效').length} · 候选 {writingRules.filter((r) => r.status === '候选').length}</span>
+            <span className="panel-sub">生效 {rules.filter((r) => r.status === '生效').length} · 候选 {rules.filter((r) => r.status === '候选').length}</span>
           </div>
           <div className="rule-list light">
-            {writingRules.slice(0, 3).map((r) => (
+            {rules.length === 0 ? <div className="empty-soft">还没有写入写作规则。在 Obsidian 的 教练规则/写作规则.md 里按 R-### 格式添加。</div> : null}
+            {rules.slice(0, 3).map((r) => (
               <div className="rule-row" key={r.id}>
                 <span className="rule-id">{r.id}</span>
                 <span className="rule-text">{r.text}</span>

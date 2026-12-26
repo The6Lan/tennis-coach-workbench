@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, shell, dialog, Menu } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const os = require('os')
+const { readVault } = require('./vault.cjs')
 
 const DEFAULT_VAULT = path.join(os.homedir(), 'Documents/Obsidian/网球🎾教学')
 let mainWindow = null
@@ -57,6 +58,17 @@ ipcMain.handle('wb:info', () => ({
   vaultPath,
   vaultExists: fs.existsSync(vaultPath),
 }))
+
+// M1：只读读取 Obsidian 教学库（绝不写入）
+ipcMain.handle('wb:loadVault', () => {
+  try {
+    if (!fs.existsSync(vaultPath)) return { ok: false, error: `库目录不存在：${vaultPath}` }
+    const dataset = readVault(vaultPath)
+    return { ok: true, readOnly: true, dataset }
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) }
+  }
+})
 
 ipcMain.handle('wb:openVault', async () => {
   if (!fs.existsSync(vaultPath)) return { ok: false, error: '目录不存在' }

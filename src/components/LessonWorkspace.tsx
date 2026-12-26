@@ -59,28 +59,43 @@ function fallbackStudentDoc(lesson: Lesson, student: Student): StudentDoc {
   }
 }
 
+function openingMessage(lesson: Lesson): Msg {
+  const ruleText = lesson.compliance.length
+    ? `生效写作规则 ${lesson.compliance.length} 条（${lesson.compliance.join('、')}）`
+    : '当前没有生效写作规则'
+  const foot = `本次遵守：${lesson.compliance.join('、') || '无生效规则'} ｜ 参考卡片 ${lesson.retrieved.length} 张`
+  if (lesson.status === '已落盘') {
+    const have: string[] = []
+    const miss: string[] = []
+    const push = (ok: boolean, label: string) => (ok ? have.push(label) : miss.push(label))
+    push(!!lesson.rawMaterial, '原始素材')
+    push(!!lesson.coachDoc, '教练版教案')
+    push(!!lesson.studentDoc, '学员版底稿')
+    push(lesson.files.some((f) => f.kind === '学员版' && f.ok), '学员版 docx')
+    return {
+      role: 'ai',
+      text: `这是库里已存档的一节课：读到 ${have.join('、') || '暂无文件'}${miss.length ? `；缺 ${miss.join('、')}` : ''}；关联 ${lesson.cardIds.length} 张知识卡；${ruleText}。想改哪里直接在下面说。`,
+      foot,
+    }
+  }
+  return {
+    role: 'ai',
+    text: `已读取「原始素材」与 ${lesson.compliance.length} 条生效写作规则（${lesson.compliance.join('、')}），检索到 ${lesson.retrieved.length} 张相关卡片。已生成教练版、学员版与 ${lesson.cardIds.length} 张知识卡候选，等你确认后落盘。`,
+    foot,
+  }
+}
+
 export default function LessonWorkspace({ lesson, student, cards, onBack, onStatusChange, toast }: Props) {
   const [tab, setTab] = useState<'coach' | 'student' | 'cards'>('student')
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
-  const [messages, setMessages] = useState<Msg[]>([
-    {
-      role: 'ai',
-      text: `已读取「原始素材」与 ${lesson.compliance.length} 条生效写作规则（${lesson.compliance.join('、')}），检索到 ${lesson.retrieved.length} 张相关卡片。已生成教练版、学员版与 ${lesson.cardIds.length} 张知识卡候选，等你确认后落盘。`,
-      foot: `本次遵守：${lesson.compliance.join('、')} ｜ 参考卡片 ${lesson.retrieved.length} 张`,
-    },
-  ])
+  const [messages, setMessages] = useState<Msg[]>(() => [openingMessage(lesson)])
   const chatEndRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     setTab('student')
-    setMessages([
-      {
-        role: 'ai',
-        text: `已读取「原始素材」与 ${lesson.compliance.length} 条生效写作规则（${lesson.compliance.join('、')}），检索到 ${lesson.retrieved.length} 张相关卡片。已生成教练版、学员版与 ${lesson.cardIds.length} 张知识卡候选，等你确认后落盘。`,
-        foot: `本次遵守：${lesson.compliance.join('、')} ｜ 参考卡片 ${lesson.retrieved.length} 张`,
-      },
-    ])
+    setMessages([openingMessage(lesson)])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson.id])
 
   useEffect(() => {
@@ -164,10 +179,12 @@ export default function LessonWorkspace({ lesson, student, cards, onBack, onStat
         <aside className="card ws-files">
           <div className="card-head"><span className="card-title">素材与产物</span><span className="muted small">{lesson.files.length} 个文件</span></div>
           <div className="mini-block">
-            <div className="mini-label">原始素材 · 教练口述</div>
-            <p className="mini-text">
-              今天主要练「{lesson.title}」。先让他慢下来，注意启动的时机和顺序；后面再连起来做，最后 10 个球做检验。
-            </p>
+            <div className="mini-label">原始素材{lesson.rawMaterial ? ' · 摘录' : ''}</div>
+            {lesson.rawMaterial ? (
+              <p className="mini-text raw-excerpt">{lesson.rawMaterial}</p>
+            ) : (
+              <p className="mini-text muted">库里这一节没有 原始素材.md（{lesson.files.some((f) => f.kind === '素材' && f.ok) ? '文件存在但为空' : '未找到文件'}）。</p>
+            )}
           </div>
           <div className="file-list">
             {lesson.files.map((f) => (
@@ -269,7 +286,18 @@ export default function LessonWorkspace({ lesson, student, cards, onBack, onStat
                   {studentDoc.keyPoints.map((kp, i) => (
                     <div className="kp" key={i}>
                       <h4>{i + 1}. {kp.title}</h4>
-                      <ul>{kp.points.map((p, j) => <li key={j}>{p}</li>)}</ul>
+                      {kp.points.length ? <ul>{kp.points.map((p, j) => <li key={j}>{p}</li>)}</ul> : null}
+                      {kp.table ? (
+                        <table className="doc-table kp-table">
+                          <thead><tr>{kp.table.headers.map((h, hi) => <th key={hi}>{h}</th>)}</tr></thead>
+                          <tbody>
+                            {kp.table.rows.map((row, ri) => (
+                              <tr key={ri}>{row.map((cell, ci) => <td key={ci}>{cell}</td>)}</tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      ) : null}
+                      {kp.note ? <p className="kp-note">{kp.note}</p> : null}
                     </div>
                   ))}
                 </div>
@@ -312,11 +340,27 @@ export default function LessonWorkspace({ lesson, student, cards, onBack, onStat
                 {coachDoc.map((sec) => (
                   <div className="doc-block" key={sec.title}>
                     <h3>{sec.title}</h3>
-                    <ul className="coach-list">
-                      {sec.items.map((it, i) => (
-                        <li key={i}>{it.tag ? <SourceTag kind={it.tag} /> : null}<span>{it.text}</span></li>
-                      ))}
-                    </ul>
+                    {sec.items.length ? (
+                      <ul className="coach-list">
+                        {sec.items.map((it, i) => (
+                          it.heading
+                            ? <li key={i} className="coach-sub-h">{it.text}</li>
+                            : <li key={i}>{it.tag ? <SourceTag kind={it.tag} /> : null}<span>{it.text}</span></li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {(sec.tables || []).map((t, ti) => (
+                      <div className="doc-table-wrap" key={ti}>
+                        <table className="doc-table coach-table">
+                          <thead><tr>{t.headers.map((h, hi) => <th key={hi}>{h}</th>)}</tr></thead>
+                          <tbody>
+                            {t.rows.map((row, ri) => (
+                              <tr key={ri}>{row.map((cell, ci) => <td key={ci}>{cell || '—'}</td>)}</tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ))}
                   </div>
                 ))}
               </article>
