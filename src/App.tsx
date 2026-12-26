@@ -439,16 +439,14 @@ const VIEW_MODES: { key: ViewMode; label: string; title: string }[] = [
 ]
 
 function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (id: string) => void; onNew: () => void }) {
-  const [filter, setFilter] = useState<'全部' | '私教' | '团课' | '待确认'>('全部')
   const qView = new URLSearchParams(window.location.search).get('view') as ViewMode | null
   const [view, setView] = useState<ViewMode>(qView && VIEW_MODES.some((v) => v.key === qView) ? qView : 'student')
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
 
-  const shown = lessons.filter((l) => (filter === '全部' ? true : filter === '待确认' ? l.status === '待确认' : l.format === filter))
+  const shown = lessons
   const byTime = [...shown].sort((a, b) => (a.date < b.date ? 1 : -1))
   const groups = demoStudents
     .map((st) => ({ st, items: byTime.filter((l) => l.studentId === st.id) }))
-    .filter((g) => (filter === '全部' ? true : g.items.length > 0))
     .sort((a, b) => {
       const da = a.items[0]?.date ?? ''
       const db = b.items[0]?.date ?? ''
@@ -477,31 +475,31 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
 
   const completeGroups = [
     {
-      key: 'full', title: '资料完整', tone: 'ok', icon: 'check', col4: '资料完整度',
-      sub: '原始素材 · 教练版教案 · 学员版 json · 学员版 docx 四件齐全',
-      cell4: () => <span className="sg-okmark"><Icon name="check" size={11} />四件齐全</span>,
-      items: byTime.filter((l) => missingKinds(l).length === 0),
-    },
-    {
       key: 'partial', title: '缺件 · 待补', tone: 'warn', icon: 'file', col4: '缺哪件',
       sub: '缺哪一件在列里标出，点进去可以补（反馈记录按需，不算缺件）',
       cell4: (l: Lesson) => <span className="sg-miss">缺 {missingKinds(l).map((k) => KIND_LABEL[k]).join('、')}</span>,
       items: byTime.filter((l) => missingKinds(l).length > 0),
     },
+    {
+      key: 'full', title: '资料完整', tone: 'ok', icon: 'check', col4: '资料完整度',
+      sub: '原始素材 · 教练版教案 · 学员版 json · 学员版 docx 四件齐全',
+      cell4: () => <span className="sg-okmark"><Icon name="check" size={11} />四件齐全</span>,
+      items: byTime.filter((l) => missingKinds(l).length === 0),
+    },
   ]
 
   const knowledgeGroups = [
-    {
-      key: 'has', title: '已产出知识卡', tone: 'cool', icon: 'library', col4: '知识产出',
-      sub: '这节课沉淀出了知识卡候选或已入库卡片；还能看到有几张还在待复核',
-      cell4: cardSummary,
-      items: byTime.filter((l) => l.cardIds.length > 0),
-    },
     {
       key: 'none', title: '暂无知识卡', tone: 'gray', icon: 'book', col4: '知识产出',
       sub: '这节课还没沉淀出卡片，点进去可以补一张（进入复核窗口处理）',
       cell4: cardSummary,
       items: byTime.filter((l) => l.cardIds.length === 0),
+    },
+    {
+      key: 'has', title: '已产出知识卡', tone: 'cool', icon: 'library', col4: '知识产出',
+      sub: '这节课沉淀出了知识卡候选或已入库卡片；还能看到有几张还在待复核',
+      cell4: cardSummary,
+      items: byTime.filter((l) => l.cardIds.length > 0),
     },
   ]
 
@@ -564,11 +562,8 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
         </div>
       </div>
 
-      <div className="filter-row">
-        {(['全部', '私教', '团课', '待确认'] as const).map((f) => (
-          <button key={f} className={`chip-filter ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>{f}</button>
-        ))}
-        <span className="muted small filter-count">{shown.length} 节课</span>
+      <div className="view-bar">
+        <span className="muted small">{shown.length} 节课</span>
         <div className="view-toggle" role="tablist" aria-label="课次视图">
           {VIEW_MODES.map((v) => (
             <button key={v.key} title={v.title} className={view === v.key ? 'on' : ''} onClick={() => switchView(v.key)}>{v.label}</button>
