@@ -631,8 +631,29 @@ function CapturePage({ toast, onAdded }: { toast: (t: string) => void; onAdded: 
   const [text, setText] = useState('')
   const [source, setSource] = useState('')
   const [draft, setDraft] = useState(false)
+  const channels = ['抖音', 'B站', 'YouTube', '和球友聊天', '自己领悟']
+  const [recent, setRecent] = useState([
+    { id: 'r1', title: '发球抛球：先把落点练稳，再加挥拍', source: '和球友聊天', status: '待验证', date: '2026-12-26' },
+    { id: 'r2', title: '切削球在初学阶段是否该教', source: '自己领悟', status: '待整理', date: '2026-12-18' },
+    { id: 'r3', title: '青少年专注力：每 8 分钟换一次任务', source: 'YouTube', status: '待验证', date: '2026-12-23' },
+  ])
+  const pickChannel = (c: string) => setSource((cur) => (cur === c ? '' : c))
+
+  const confirmAdd = () => {
+    const src = source || '其他'
+    onAdded({
+      id: `k-${Date.now()}`, title: '发球抛球：先把落点练稳，再加挥拍', category: '教学经验与方法',
+      question: '发球抛球还不稳时，应该先练什么？', tags: ['发球', '抛球', '练习顺序'], status: '待验证',
+      source: [`${src}（2026-12-26 日常采集）`], occurrences: ['2026-12-26 日常采集'],
+      updated: '2026-12-26', desc: '【外部知识】先把抛球练到每次都落在右脚前外侧同一小块区域，稳定后再加入挥拍。', effect: '待反馈',
+    })
+    setRecent((r) => [{ id: `r-${Date.now()}`, title: '发球抛球：先把落点练稳，再加挥拍', source: src, status: '待验证', date: '2026-12-26' }, ...r].slice(0, 5))
+    setDraft(false); setText(''); setSource('')
+    toast('已入库到「教学经验与方法」，索引已同步（演示）')
+  }
+
   return (
-    <div className="page fade-in">
+    <div className="page fade-in capture-page">
       <div className="home-head">
         <div>
           <div className="eyebrow">日常知识采集</div>
@@ -640,54 +661,90 @@ function CapturePage({ toast, onAdded }: { toast: (t: string) => void; onAdded: 
           <p className="sub">视频、书摘、聊天、自己练球的感悟 → 同格式知识点卡片 → 进同一个知识库与索引（默认「待验证」）。</p>
         </div>
       </div>
+
       <div className="capture-grid">
         <div className="card capture-form">
+          <div className="card-head"><span className="card-title"><Icon name="pen" size={15} /> 来源与素材</span><span className="muted small">1 贴素材 · 2 出初稿</span></div>
           <div className="field">
-            <label>来源渠道</label>
-            <input value={source} onChange={(e) => setSource(e.target.value)} placeholder="如：抖音 / 《网球 Technique》/ 和球友聊天 / 自己练球" />
+            <label>来源渠道 <span className="hint">点一个常用渠道，或自己填</span></label>
+            <div className="channel-row">
+              {channels.map((c) => (
+                <button key={c} type="button" className={`channel-chip ${source === c ? 'on' : ''}`} onClick={() => pickChannel(c)}>{c}</button>
+              ))}
+            </div>
+            <input value={source} onChange={(e) => setSource(e.target.value)} placeholder="也可以直接打字：抖音 / B站 / YouTube / 和球友聊天 / 自己领悟" />
           </div>
           <div className="field">
             <label>素材原文（粘一段就行）</label>
             <textarea
-              rows={9}
+              rows={6}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder={'把看到的、听到的那段话贴进来，例如：\n发球的时候先别急着加挥拍，把抛球练到每次都落在同一个位置，再开始挥。'}
+              placeholder={'把看到的、听到的那段话贴进来，例如：\n“发球的时候先别急着加挥拍，把抛球练到每次都落在同一个位置，再开始挥。”'}
             />
           </div>
           <div className="form-actions">
             <button className="btn ghost" onClick={() => { setText('发球先别急着加挥拍。先把抛球练到每次都落在同一个位置，球落在右脚前外侧一小块地方，再加挥拍就顺了。'); setSource('和球友聊天'); toast('已填入示例素材') }}>填入示例</button>
             <button className="btn primary" onClick={() => { if (!text.trim()) { toast('先粘一段素材'); return } setDraft(true); toast('已生成卡片初稿，等你确认入库') }}><Icon name="sparkles" size={15} />生成初稿</button>
           </div>
+          <div className="capture-note"><Icon name="check" size={12} /> 入库后默认「待验证」；只有你明确说「试过有效」，状态才会变成「已验证」。</div>
         </div>
+
         <div className="card capture-preview">
-          <div className="card-head"><span className="card-title">卡片初稿</span><span className="muted small">入库前先审一遍</span></div>
+          <div className="card-head"><span className="card-title"><Icon name="library" size={15} /> 卡片初稿</span><span className="muted small">{draft ? '入库前先审一遍' : '写盘前，先在这里看一遍'}</span></div>
           {draft ? (
-            <div className="mini-card static">
-              <div className="mini-card-top"><span className="chip-soft">教学经验与方法</span><StatusPill status="待验证" /></div>
-              <h3 className="mini-card-title">发球抛球：先把落点练稳，再加挥拍</h3>
-              <div className="rc-question"><span className="rc-k">核心问题</span>发球抛球还不稳时，应该先练什么？</div>
-              <p className="mini-card-body">【外部知识】先把抛球练到每次都落在右脚前外侧同一小块区域，稳定后再加入挥拍。</p>
-              <p className="mini-card-body"><span className="k">来源渠道</span>{source || '其他'}　<span className="k">验证状态</span>待验证（只有你明确说「试过有效」才会升级）</p>
+            <div className="capture-draft">
+              <div className="mini-card static">
+                <div className="mini-card-top"><span className="chip-soft">教学经验与方法</span><StatusPill status="待验证" /></div>
+                <h3 className="mini-card-title">发球抛球：先把落点练稳，再加挥拍</h3>
+                <div className="rc-question"><span className="rc-k">核心问题</span>发球抛球还不稳时，应该先练什么？</div>
+                <p className="mini-card-body">【外部知识】先把抛球练到每次都落在右脚前外侧同一小块区域，稳定后再加入挥拍。</p>
+                <p className="mini-card-body"><span className="k">来源渠道</span>{source || '其他'}　<span className="k">验证状态</span>待验证（只有你明确说「试过有效」才会升级）</p>
+              </div>
               <div className="form-actions">
-                <button className="btn primary" onClick={() => {
-                  onAdded({
-                    id: `k-${Date.now()}`, title: '发球抛球：先把落点练稳，再加挥拍', category: '教学经验与方法',
-                    question: '发球抛球还不稳时，应该先练什么？', tags: ['发球', '抛球', '练习顺序'], status: '待验证',
-                    source: [`${source || '其他'}（2026-12-26 日常采集）`], occurrences: ['2026-12-26 日常采集'],
-                    updated: '2026-12-26', desc: '【外部知识】先把抛球练到每次都落在右脚前外侧同一小块区域，稳定后再加入挥拍。', effect: '待反馈',
-                  })
-                  setDraft(false); setText(''); setSource('')
-                  toast('已入库到「教学经验与方法」，索引已同步（演示）')
-                }}><Icon name="check" size={15} />确认入库</button>
+                <button className="btn primary" onClick={confirmAdd}><Icon name="check" size={15} />确认入库</button>
                 <button className="btn ghost" onClick={() => setDraft(false)}>继续修改</button>
               </div>
             </div>
           ) : (
-            <div className="empty-soft tall">左侧粘贴素材后点「生成初稿」。初稿会列出类别、标题、核心问题、标签、来源渠道与验证状态，由你确认后才写盘。</div>
+            <div className="capture-empty">
+              <svg className="ce-art" viewBox="0 0 260 150" aria-hidden="true">
+                <rect x="58" y="24" width="128" height="86" rx="10" transform="rotate(-7 122 67)" fill="#F1F1EC" stroke="#E3E3DC" />
+                <rect x="74" y="20" width="128" height="86" rx="10" transform="rotate(4 138 63)" fill="#F8F8F5" stroke="#E5E5DE" />
+                <rect x="66" y="30" width="140" height="92" rx="11" fill="#FFFFFF" stroke="#DDDDD5" />
+                <rect x="70" y="34" width="52" height="10" rx="5" fill="#EAF2EC" />
+                <rect x="70" y="56" width="112" height="6" rx="3" fill="#ECECE7" />
+                <rect x="70" y="70" width="94" height="6" rx="3" fill="#ECECE7" />
+                <rect x="70" y="84" width="104" height="6" rx="3" fill="#F1F1ED" />
+                <rect x="70" y="102" width="34" height="9" rx="4.5" fill="#F3F3EF" />
+                <rect x="110" y="102" width="34" height="9" rx="4.5" fill="#F3F3EF" />
+                <circle cx="206" cy="104" r="17" fill="#F6F6F2" stroke="#DEDED6" />
+                <path d="M192 97c9 2 16 8 19 18M220 104c-9 2-16 8-19 17" stroke="#C9C9C0" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+                <path d="M52 46l5-1M214 36l4-3M226 58l5 1" stroke="#D8D8D0" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+              <div className="ce-title">右侧会在这里生成卡片初稿</div>
+              <div className="ce-sub">贴好素材后点「生成初稿」，会先出一张这样格式的卡片，由你确认后才写入知识库。</div>
+              <div className="ce-steps">
+                <span><b>1</b>粘贴素材</span><i>→</i><span><b>2</b>生成初稿</span><i>→</i><span><b>3</b>确认入库</span>
+              </div>
+            </div>
           )}
         </div>
       </div>
+
+      <section className="panel recent-cap">
+        <div className="panel-head"><h2>最近采集</h2><span className="panel-sub">来自日常渠道 · 已进入知识库</span></div>
+        <div className="rc-list">
+          {recent.map((r) => (
+            <div className="rc-row" key={r.id}>
+              <span className="rc-src" title={r.source}>{r.source}</span>
+              <span className="rc-title">{r.title}</span>
+              <StatusPill status={r.status} />
+              <span className="rc-date">{r.date}</span>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }
