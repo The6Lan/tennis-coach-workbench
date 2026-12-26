@@ -76,6 +76,12 @@ ipcMain.handle('wb:chooseVault', async () => {
   return { ok: false }
 })
 
+ipcMain.handle('wb:closeSelf', (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender)
+  if (win) win.close()
+  return { ok: true }
+})
+
 ipcMain.handle('wb:openReviewWindow', () => {
   const win = new BrowserWindow({
     width: 760,

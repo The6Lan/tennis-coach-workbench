@@ -128,10 +128,18 @@ export default function App() {
 
   const toastLayer = <ToastStack toasts={toasts} />
 
+  const exitReviewWindow = () => {
+    if (wb?.closeSelf) wb.closeSelf()
+    else {
+      try { window.location.hash = '#home' } catch { /* ignore */ }
+      window.location.reload()
+    }
+  }
+
   if (standalone) {
     return (
       <div className="standalone-root">
-        <Review cards={cards} pendingIds={pendingIds} onChange={onCardChange} toast={toast} standalone />
+        <Review cards={cards} pendingIds={pendingIds} onChange={onCardChange} toast={toast} standalone onExit={exitReviewWindow} />
         {toastLayer}
       </div>
     )

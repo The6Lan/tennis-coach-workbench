@@ -13,6 +13,8 @@ interface Props {
 
 type Decision = 'ok' | 'na'
 
+const RECOMMENDED_BASIS = '阿哲试了两节课，抛球落点明显稳定；学员能自己复述这个要点'
+
 export default function Review({ cards, pendingIds, onChange, toast, standalone = false, onExit }: Props) {
   const [sessionIds] = useState<string[]>(pendingIds)
   const [queue, setQueue] = useState<string[]>(pendingIds)
@@ -27,6 +29,16 @@ export default function Review({ cards, pendingIds, onChange, toast, standalone 
   const solved = total - queue.length
 
   useEffect(() => { setBasis(''); inputRef.current?.focus() }, [currentId])
+
+  const jumpTo = (id: string) => {
+    if (decisions[id]) return
+    setQueue((q) => (q.includes(id) ? [id, ...q.filter((x) => x !== id)] : q))
+  }
+
+  const fillRecommended = () => {
+    setBasis(RECOMMENDED_BASIS)
+    inputRef.current?.focus()
+  }
 
   const confirm = () => {
     if (!current) return
@@ -82,6 +94,9 @@ export default function Review({ cards, pendingIds, onChange, toast, standalone 
       ) : null}
       <div className="review-head">
         <div>
+          <button className="btn ghost review-back" onClick={() => onExit?.()}>
+            <Icon name="arrow-left" size={14} />返回工作台
+          </button>
           <span className="eyebrow">复核窗口</span>
           <h1 className="h-serif">把「待验证」一张张过一遍</h1>
           <p className="sub">只列 <strong>待验证 / 待整理</strong> 的卡片；确认有效前，先写一句依据。处理完的状态与索引会立刻同步。</p>
@@ -94,19 +109,25 @@ export default function Review({ cards, pendingIds, onChange, toast, standalone 
 
       <div className="review-progress">
         <div className="dots">
-          {sessionIds.map((id) => {
+          {sessionIds.map((id, i) => {
             const d = decisions[id]
+            const c = cards.find((x) => x.id === id)
             return (
-              <span
+              <button
                 key={id}
-                className={`prog-dot ${d === 'ok' ? 'ok' : d === 'na' ? 'na' : id === currentId ? 'now' : ''}`}
-                title={id}
+                type="button"
+                className={`prog-dot ${d === 'ok' ? 'ok' : d === 'na' ? 'na' : ''} ${id === currentId ? 'now' : ''}`}
+                disabled={!!d}
+                title={`第 ${i + 1} 张：${c?.title ?? id}${d ? '（已处理）' : ' · 点击跳转'}`}
+                aria-label={`第 ${i + 1} 张：${c?.title ?? id}`}
+                onClick={() => jumpTo(id)}
               />
             )
           })}
         </div>
         <span className="muted small">已处理 {solved} / {total}</span>
       </div>
+      <div className="review-jump-hint">点击上面任意一段进度条，可直接跳到那张卡片；已处理的段灰显不可点。</div>
 
       {current ? (
         <div className="review-layout">
@@ -158,15 +179,25 @@ export default function Review({ cards, pendingIds, onChange, toast, standalone 
             </div>
 
             <div className="rc-basis">
-              <label htmlFor="basis">确认依据 <span className="req">确认有效时必填一句</span></label>
+              <label htmlFor="basis">
+                确认依据 <span className="req">确认有效时必填一句</span>
+                <button type="button" className="basis-fill" onClick={fillRecommended} title="按 Tab 键也可填入">
+                  <span className="kbd">Tab</span> 填入推荐那句话
+                </button>
+              </label>
               <textarea
                 id="basis"
                 ref={inputRef}
                 rows={2}
                 value={basis}
-                placeholder="例：阿哲试了两节课，抛球落点明显稳定；或「学员能自己复述这个要点」"
+                placeholder="例：阿哲试了两节课，抛球落点明显稳定；或「学员能自己复述这个要点」（按 Tab 一键填入）"
                 onChange={(e) => setBasis(e.target.value)}
                 onKeyDown={(e) => {
+                  if (e.key === 'Tab' && !e.shiftKey) {
+                    e.preventDefault()
+                    if (!basis.trim()) fillRecommended()
+                    return
+                  }
                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); confirm() }
                 }}
               />
