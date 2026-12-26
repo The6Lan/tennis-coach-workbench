@@ -6,6 +6,7 @@ import {
 import { Avatar, CourtArt, Icon, StatusPill, Tag, ToastStack } from './components/ui'
 import LessonWorkspace from './components/LessonWorkspace'
 import Review from './components/Review'
+import HomeV2 from './components/HomeV2'
 
 type Page = 'home' | 'lessons' | 'lesson' | 'students' | 'library' | 'review' | 'capture' | 'settings'
 
@@ -142,7 +143,7 @@ export default function App() {
         <div className="brand">
           <span className="brand-mark"><Icon name="ball" size={20} /></span>
           <div>
-            <div className="brand-name">网球教练工作台</div>
+            <div className="brand-name">懒教练的工作台</div>
             <div className="brand-sub">教学 · 复盘 · 知识库</div>
           </div>
         </div>
@@ -176,7 +177,7 @@ export default function App() {
             <div className="vault-meta">已连接 · {lessons.length} 课次 · {cards.length} 卡片</div>
           </div>
           <div className="profile">
-            <Avatar name={coachName} color="#D6F26B" size={30} />
+            <Avatar name={coachName} color="#1D1D1B" size={28} />
             <div>
               <div className="profile-name">{coachName}</div>
               <div className="profile-role">个人教练 · 唯一使用者</div>
@@ -210,7 +211,7 @@ export default function App() {
 
         <div className="content">
           {page === 'home' ? (
-            <HomePage
+            <HomeV2
               cards={cards}
               lessons={lessons}
               pending={pendingCount}

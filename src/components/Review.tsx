@@ -14,6 +14,7 @@ interface Props {
 type Decision = 'ok' | 'na'
 
 export default function Review({ cards, pendingIds, onChange, toast, standalone = false, onExit }: Props) {
+  const [sessionIds] = useState<string[]>(pendingIds)
   const [queue, setQueue] = useState<string[]>(pendingIds)
   const [basis, setBasis] = useState('')
   const [decisions, setDecisions] = useState<Record<string, Decision>>({})
@@ -22,7 +23,7 @@ export default function Review({ cards, pendingIds, onChange, toast, standalone 
 
   const currentId = queue[0]
   const current = useMemo(() => cards.find((c) => c.id === currentId), [cards, currentId])
-  const total = pendingIds.length
+  const total = sessionIds.length
   const solved = total - queue.length
 
   useEffect(() => { setBasis(''); inputRef.current?.focus() }, [currentId])
@@ -93,7 +94,7 @@ export default function Review({ cards, pendingIds, onChange, toast, standalone 
 
       <div className="review-progress">
         <div className="dots">
-          {pendingIds.map((id) => {
+          {sessionIds.map((id) => {
             const d = decisions[id]
             return (
               <span
