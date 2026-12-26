@@ -9,15 +9,17 @@ interface Props {
   toast: (text: string) => void
   standalone?: boolean
   onExit?: () => void
+  initialId?: string
 }
 
 type Decision = 'ok' | 'na'
 
 const RECOMMENDED_BASIS = '阿哲试了两节课，抛球落点明显稳定；学员能自己复述这个要点'
 
-export default function Review({ cards, pendingIds, onChange, toast, standalone = false, onExit }: Props) {
+export default function Review({ cards, pendingIds, onChange, toast, standalone = false, onExit, initialId }: Props) {
   const [sessionIds] = useState<string[]>(pendingIds)
-  const [queue, setQueue] = useState<string[]>(pendingIds)
+  const [queue, setQueue] = useState<string[]>(() =>
+    initialId && pendingIds.includes(initialId) ? [initialId, ...pendingIds.filter((x) => x !== initialId)] : pendingIds)
   const [basis, setBasis] = useState('')
   const [decisions, setDecisions] = useState<Record<string, Decision>>({})
   const [nudge, setNudge] = useState(false)
@@ -95,7 +97,7 @@ export default function Review({ cards, pendingIds, onChange, toast, standalone 
       <div className="review-head">
         <div>
           <button className="btn ghost review-back" onClick={() => onExit?.()}>
-            <Icon name="arrow-left" size={14} />返回工作台
+            <Icon name="arrow-left" size={14} />{standalone ? '返回工作台' : '返回知识库'}
           </button>
           <span className="eyebrow">复核窗口</span>
           <h1 className="h-serif">把「待验证」一张张过一遍</h1>

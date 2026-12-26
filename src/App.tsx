@@ -19,7 +19,6 @@ const NAV_MAIN: { key: Page; label: string; icon: string }[] = [
   { key: 'lessons', label: '课次', icon: 'lessons' },
   { key: 'students', label: '学员', icon: 'users' },
   { key: 'library', label: '知识库', icon: 'library' },
-  { key: 'review', label: '待复核', icon: 'review' },
 ]
 const NAV_TOOLS: { key: Page; label: string; icon: string }[] = [
   { key: 'capture', label: '知识采集', icon: 'pen' },
@@ -32,7 +31,8 @@ const PAGE_TITLES: Record<Page, string> = {
 }
 
 export default function App() {
-  const standalone = window.location.hash === '#review'
+  // 独立窗口模式只在启动时判定一次：之后在应用内切到 #review（页内复核）不能变成独立窗口
+  const [standalone] = useState(() => window.location.hash === '#review')
   const hashPage = window.location.hash.replace('#', '')
   const initialPage: Page = (['home', 'lessons', 'lesson', 'students', 'library', 'capture', 'settings'] as string[]).includes(hashPage)
     ? (hashPage as Page) : 'home'
@@ -42,6 +42,7 @@ export default function App() {
   const [lessonId, setLessonId] = useState('l2')
   const [studentId, setStudentId] = useState('s1')
   const [libCardId, setLibCardId] = useState('k1')
+  const [reviewSeed, setReviewSeed] = useState<string | undefined>(undefined)
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([])
   const [modalOpen, setModalOpen] = useState(false)
 
@@ -65,6 +66,11 @@ export default function App() {
     setPage('lesson')
     try { window.history.replaceState(null, '', '#lesson') } catch { /* ignore */ }
     window.scrollTo({ top: 0 })
+  }
+
+  const goReview = (cardId?: string) => {
+    setReviewSeed(cardId)
+    go('review')
   }
 
   const onCardChange = (id: string, status: CardStatus, basis: string) => {
@@ -166,7 +172,6 @@ export default function App() {
             >
               <Icon name={n.icon} size={17} />
               <span>{n.label}</span>
-              {n.key === 'review' && pendingCount > 0 ? <span className="nav-badge">{pendingCount}</span> : null}
             </button>
           ))}
           <div className="nav-label second">工具</div>
@@ -208,7 +213,7 @@ export default function App() {
               <span>搜索课次、学员、卡片…</span>
               <kbd>⌘K</kbd>
             </div>
-            <button className="pending-pill" onClick={() => go('review')}>
+            <button className="pending-pill" title="去知识库的「待复核」面板" onClick={() => go('library')}>
               <span className="pulse-dot" />待复核 {pendingCount} 张
             </button>
             <button className="top-reader" title="在独立窗口打开复核" onClick={() => { if (wb?.openReviewWindow) wb.openReviewWindow(); else go('review') }}>
@@ -249,12 +254,18 @@ export default function App() {
           ) : null}
 
           {page === 'library' ? (
-            <LibraryPage cards={cards} selectedId={libCardId} onSelect={setLibCardId} onReview={() => go('review')} pendingCount={pendingCount} />
+            <LibraryPage
+              cards={cards}
+              selectedId={libCardId}
+              onSelect={setLibCardId}
+              onReview={goReview}
+              onStandaloneReview={() => { if (wb?.openReviewWindow) wb.openReviewWindow(); else goReview() }}
+            />
           ) : null}
 
           {page === 'review' ? (
             <div className="page fade-in">
-              <Review cards={cards} pendingIds={pendingIds} onChange={onCardChange} toast={toast} onExit={() => go('home')} />
+              <Review cards={cards} pendingIds={pendingIds} onChange={onCardChange} toast={toast} onExit={() => go('library')} initialId={reviewSeed} />
             </div>
           ) : null}
 
@@ -735,17 +746,23 @@ function StudentsPage({ lessons, selectedId, onSelect, onOpenLesson }: {
 
 /* ------------------------------- 知识库 ------------------------------- */
 
-function LibraryPage({ cards, selectedId, onSelect, onReview, pendingCount }: {
+function LibraryPage({ cards, selectedId, onSelect, onReview, onStandaloneReview }: {
   cards: typeof demoCards
   selectedId: string
   onSelect: (id: string) => void
-  onReview: () => void
-  pendingCount: number
+  onReview: (cardId?: string) => void
+  onStandaloneReview: () => void
 }) {
   const [cat, setCat] = useState<string>('全部')
   const [st, setSt] = useState<string>('全部')
   const shown = cards.filter((c) => (cat === '全部' || c.category === cat) && (st === '全部' || c.status === st))
   const sel = cards.find((c) => c.id === selectedId) ?? cards[0]
+
+  const pending = cards.filter((c) => c.status === '待验证' || c.status === '待整理')
+  const pendVerify = pending.filter((c) => c.status === '待验证').length
+  const pendSort = pending.filter((c) => c.status === '待整理').length
+  const doneCount = cards.length - pending.length
+
   return (
     <div className="page fade-in">
       <div className="home-head">
@@ -754,10 +771,64 @@ function LibraryPage({ cards, selectedId, onSelect, onReview, pendingCount }: {
           <h1 className="h-serif home-title">知识库</h1>
           <p className="sub">一卡一知识点，五类归档，五态验证。生成教案时会自动检索相关卡片，引用会列在回执里。</p>
         </div>
-        <div className="home-actions">
-          <button className="btn ghost" onClick={onReview}>去复核 <span className="count-chip">{pendingCount}</span></button>
-        </div>
       </div>
+
+      {/* ---------- 待复核面板（从独立导航项移入知识库） ---------- */}
+      {pending.length > 0 ? (
+        <section className="review-banner" aria-label="待复核">
+          <div className="rb-glow" aria-hidden="true" />
+          <div className="rb-left">
+            <div className="rb-eyebrow"><span className="rb-dot" /> 待复核</div>
+            <div className="rb-num">{pending.length}<span className="rb-unit">张卡片</span></div>
+            <div className="rb-split">
+              <span><i className="rb-k verify" />待验证 {pendVerify}</span>
+              <span><i className="rb-k sort" />待整理 {pendSort}</span>
+              <span className="rb-done">已处理 {doneCount} / {cards.length}</span>
+            </div>
+          </div>
+
+          <div className="rb-mid">
+            <div className="rb-segs" role="group" aria-label="点任意一段直接跳到那张卡片">
+              {pending.map((c, i) => (
+                <button
+                  key={c.id}
+                  className={`rb-seg ${c.status === '待整理' ? 'sort' : 'verify'}`}
+                  title={`第 ${i + 1} 张：${c.title}`}
+                  aria-label={`跳到第 ${i + 1} 张：${c.title}`}
+                  onClick={() => onReview(c.id)}
+                />
+              ))}
+            </div>
+            <div className="rb-hint">确认有效前先写一句依据（填完自动写入依据 / 修订记录 / 更新日期 / 索引）；「待验证」的卡不会被 AI 自动升级。</div>
+            <div className="rb-jumps">
+              <span className="rb-jumps-k">跳着看</span>
+              {pending.slice(0, 3).map((c) => (
+                <button key={c.id} className="rb-jump" title={c.title} onClick={() => onReview(c.id)}>
+                  {c.title.length > 14 ? `${c.title.slice(0, 14)}…` : c.title}
+                </button>
+              ))}
+              {pending.length > 3 ? <span className="rb-more">+{pending.length - 3}</span> : null}
+            </div>
+          </div>
+
+          <div className="rb-right">
+            <button className="rb-cta" onClick={() => onReview()}><Icon name="review" size={15} />开始复核</button>
+            <button className="rb-ghost" onClick={onStandaloneReview}><Icon name="grid" size={14} />独立窗口</button>
+          </div>
+        </section>
+      ) : (
+        <section className="review-banner is-clear" aria-label="待复核">
+          <div className="rb-left">
+            <div className="rb-eyebrow"><span className="rb-check"><Icon name="check" size={12} /></span> 待复核</div>
+            <div className="rb-num">{cards.length}<span className="rb-unit">张卡片已处理完</span></div>
+            <div className="rb-split"><span className="rb-done">目前没有「待验证 / 待整理」的卡片</span></div>
+          </div>
+          <div className="rb-mid">
+            <div className="rb-hint">日常采集或教案里新沉淀的卡片会默认回到「待验证」，下次就会出现在这里。</div>
+          </div>
+        </section>
+      )}
+
       <div className="filter-row lib-filters">
         {['全部', ...categories].map((c) => (
           <button key={c} className={`chip-filter ${cat === c ? 'active' : ''}`} onClick={() => setCat(c)}>{c}</button>
@@ -802,7 +873,7 @@ function LibraryPage({ cards, selectedId, onSelect, onReview, pendingCount }: {
             {sel.basis ? <div className="ld-section"><span className="rc-k">判断依据</span><p>{sel.basis}</p></div> : null}
             <div className="ld-section"><span className="rc-k">实际效果</span><p>{sel.effect ?? '待反馈'}</p></div>
             {(sel.status === '待验证' || sel.status === '待整理') ? (
-              <div className="ld-foot"><button className="btn primary" onClick={onReview}><Icon name="review" size={15} />去复核窗口处理这张</button></div>
+              <div className="ld-foot"><button className="btn primary" onClick={() => onReview(sel.id)}><Icon name="review" size={15} />复核这张</button></div>
             ) : null}
           </article>
         ) : null}
