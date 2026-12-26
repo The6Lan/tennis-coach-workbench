@@ -620,3 +620,34 @@ input:focus, textarea:focus { outline: none; }
 .rc-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 500; }
 .rc-date { color: var(--muted); font-size: 11px; text-align: right; }
 @media (max-width: 760px) { .rc-row { grid-template-columns: 84px minmax(0, 1fr) 62px; } .rc-date { display: none; } }
+
+
+/* ---------- 课次页：按学员分组 ---------- */
+.view-toggle { margin-left: auto; display: inline-flex; background: #F1F1ED; border: 1px solid #EBEBE5; border-radius: 8px; padding: 2px; gap: 2px; }
+.view-toggle button { height: 24px; padding: 0 9px; border-radius: 6px; font-size: 11px; color: #62625B; }
+.view-toggle button.on { background: #fff; color: var(--ink); font-weight: 550; box-shadow: 0 1px 2px rgba(20, 20, 18, .08); }
+.sg-list { display: flex; flex-direction: column; gap: 10px; }
+.sg-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-sm); overflow: hidden; }
+.sg-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 14px; text-align: left; }
+.sg-head:hover { background: #FCFCFA; }
+.sg-name-wrap { flex: 1; min-width: 0; }
+.sg-name { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; letter-spacing: -.005em; }
+.sg-level { font-size: 10.5px; font-weight: 400; color: #5A5A53; background: #F5F5F1; border: 1px solid #ECECE7; border-radius: 5px; padding: 0 5px; }
+.sg-sub { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-count { font-size: 11px; color: #5A5A53; background: #F6F6F3; border: 1px solid #ECECE7; border-radius: 7px; padding: 2px 8px; white-space: nowrap; }
+.sg-count b { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.sg-chev { color: #B4B4AC; display: grid; place-items: center; transition: transform .18s; }
+.sg-chev.up { transform: rotate(90deg); }
+.sg-body { border-top: 1px solid var(--line-2); padding: 2px 6px 6px; }
+.sg-col-head { display: grid; grid-template-columns: 52px minmax(0, 1fr) 50px 104px 68px 18px; gap: 8px; padding: 8px 10px 6px; font-size: 10px; color: #9C9C95; letter-spacing: .03em; }
+.sg-lesson { display: grid; grid-template-columns: 52px minmax(0, 1fr) 50px 104px 68px 18px; gap: 8px; align-items: center; width: 100%; text-align: left; padding: 8px 10px; border-radius: 9px; transition: background .12s; border-top: 1px solid var(--line-2); }
+.sg-lesson:hover { background: #FAFAF8; }
+.sg-date { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
+.sg-date b { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+.sg-date em { font-style: normal; font-size: 10px; color: var(--muted); margin-top: 1px; white-space: nowrap; }
+.sg-ltitle { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.sg-ltitle b { font-size: 13px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-ltitle em { font-style: normal; font-size: 10.8px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-files { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-arrow { color: #B8B8B0; display: grid; place-items: center; }
+.sg-empty { padding: 14px 16px 16px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line-2); }

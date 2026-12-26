@@ -428,50 +428,122 @@ function HomePage({ cards, lessons, pending, onNew, onGo, onOpenLesson }: {
 
 function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (id: string) => void; onNew: () => void }) {
   const [filter, setFilter] = useState<'全部' | '私教' | '团课' | '待确认'>('全部')
-  const shown = lessons
-    .filter((l) => (filter === '全部' ? true : filter === '待确认' ? l.status === '待确认' : l.format === filter))
-    .sort((a, b) => (a.date < b.date ? 1 : -1))
+  const [view, setView] = useState<'student' | 'time'>('student')
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+
+  const shown = lessons.filter((l) => (filter === '全部' ? true : filter === '待确认' ? l.status === '待确认' : l.format === filter))
+  const byTime = [...shown].sort((a, b) => (a.date < b.date ? 1 : -1))
+  const groups = demoStudents
+    .map((st) => ({ st, items: byTime.filter((l) => l.studentId === st.id) }))
+    .filter((g) => (filter === '全部' ? true : g.items.length > 0))
+    .sort((a, b) => {
+      const da = a.items[0]?.date ?? ''
+      const db = b.items[0]?.date ?? ''
+      return da < db ? 1 : da > db ? -1 : 0
+    })
+
   return (
     <div className="page fade-in">
       <div className="home-head">
         <div>
           <div className="eyebrow">教学工作流</div>
           <h1 className="h-serif home-title">课次</h1>
-          <p className="sub">一课次一个目录：素材、教练版、学员版、反馈记录都在 <span className="mono">学员教案/{'<学员>'}/{'<日期>'}/</span>。</p>
+          <p className="sub">
+            按学员分组：每位学员下面列出他上过的每一节课（一课次一个目录 <span className="mono">学员教案/&lt;学员&gt;/&lt;日期&gt;/</span>）。
+            行里的标题是<strong>那节课的教学主题</strong>，每节课各不相同；点进去看这节课的记录、教案与知识卡。
+          </p>
         </div>
         <div className="home-actions">
           <button className="btn primary" onClick={onNew}><Icon name="plus" size={15} />新建课次</button>
         </div>
       </div>
+
       <div className="filter-row">
         {(['全部', '私教', '团课', '待确认'] as const).map((f) => (
           <button key={f} className={`chip-filter ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>{f}</button>
         ))}
-        <span className="muted small filter-count">{shown.length} 条</span>
+        <span className="muted small filter-count">{shown.length} 节课 · {groups.length} 位学员</span>
+        <div className="view-toggle" role="tablist" aria-label="课次视图">
+          <button className={view === 'student' ? 'on' : ''} onClick={() => setView('student')}>按学员</button>
+          <button className={view === 'time' ? 'on' : ''} onClick={() => setView('time')}>按时间</button>
+        </div>
       </div>
-      <div className="lesson-list">
-        {shown.map((l) => {
-          const st = studentById(l.studentId)
-          const [y, m, d] = l.date.split('-')
-          return (
-            <button className="lesson-row" key={l.id} onClick={() => onOpen(l.id)}>
-              <div className="lr-date"><span className="lr-day">{d}</span><span className="lr-ym">{m} 月 · {y}</span></div>
-              <div className="lr-main">
-                <div className="lr-title">{l.title} <span className="lr-format">{l.format}</span></div>
-                <div className="lr-meta">
-                  <Avatar name={st.name} color={st.color} size={18} /><span>{st.name}</span>
-                  <span className="dot-sep">·</span><span>{l.duration} 分钟</span>
-                  <span className="dot-sep">·</span><span>{l.files.length} 个文件</span>
-                  {l.cardIds.length ? <><span className="dot-sep">·</span><span>{l.cardIds.length} 张卡</span></> : null}
+
+      {view === 'student' ? (
+        <div className="sg-list">
+          {groups.map(({ st, items }) => {
+            const isOpen = !collapsed[st.id]
+            const last = items[0]?.date
+            return (
+              <section className={`sg-card ${isOpen ? 'open' : ''}`} key={st.id}>
+                <button className="sg-head" onClick={() => setCollapsed((c) => ({ ...c, [st.id]: isOpen }))}>
+                  <Avatar name={st.name} color={st.color} size={32} />
+                  <div className="sg-name-wrap">
+                    <div className="sg-name">
+                      {st.name}
+                      <span className="sg-level">{st.level}</span>
+                      <StatusPill status={st.status} />
+                    </div>
+                    <div className="sg-sub">
+                      {last ? `最近一次课 ${last}` : '还没有课次记录'}
+                      {items.length ? ` · 共 ${items.length} 节` : ''}
+                    </div>
+                  </div>
+                  <span className="sg-count"><b>{items.length}</b> 节课</span>
+                  <span className={`sg-chev ${isOpen ? 'up' : ''}`}><Icon name="chevron-right" size={16} /></span>
+                </button>
+                {isOpen && items.length ? (
+                  <div className="sg-body">
+                    <div className="sg-col-head">
+                      <span>日期</span><span>课次主题（每节不同）</span><span>形式</span><span>产物</span><span>状态</span><span />
+                    </div>
+                    {items.map((l) => {
+                      const [, m, d] = l.date.split('-')
+                      return (
+                        <button className="sg-lesson" key={l.id} onClick={() => onOpen(l.id)}>
+                          <span className="sg-date"><b>{d}</b><em>{m} 月 · 2026</em></span>
+                          <span className="sg-ltitle"><b>{l.title}</b><em>{l.date} · {l.duration} 分钟 · {l.tags.join(' / ')}</em></span>
+                          <span><span className="lr-format">{l.format}</span></span>
+                          <span className="sg-files">{l.files.length} 文件 · {l.cardIds.length} 卡</span>
+                          <span><StatusPill status={l.status} /></span>
+                          <span className="sg-arrow"><Icon name="chevron-right" size={15} /></span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : null}
+                {isOpen && !items.length ? (
+                  <div className="sg-empty">这位学员还没有课次；点右上角「新建课次」开始。</div>
+                ) : null}
+              </section>
+            )
+          })}
+        </div>
+      ) : (
+        <div className="lesson-list">
+          {byTime.map((l) => {
+            const st = studentById(l.studentId)
+            const [y, m, d] = l.date.split('-')
+            return (
+              <button className="lesson-row" key={l.id} onClick={() => onOpen(l.id)}>
+                <div className="lr-date"><span className="lr-day">{d}</span><span className="lr-ym">{m} 月 · {y}</span></div>
+                <div className="lr-main">
+                  <div className="lr-title">{l.title} <span className="lr-format">{l.format}</span></div>
+                  <div className="lr-meta">
+                    <Avatar name={st.name} color={st.color} size={18} /><span>{st.name}</span>
+                    <span className="dot-sep">·</span><span>{l.duration} 分钟</span>
+                    <span className="dot-sep">·</span><span>{l.files.length} 个文件</span>
+                    {l.cardIds.length ? <><span className="dot-sep">·</span><span>{l.cardIds.length} 张卡</span></> : null}
+                  </div>
                 </div>
-              </div>
-              <div className="lr-tags">{l.tags.slice(0, 2).map((t) => <Tag key={t} text={t} />)}</div>
-              <StatusPill status={l.status} />
-              <span className="lr-arrow"><Icon name="chevron-right" size={16} /></span>
-            </button>
-          )
-        })}
-      </div>
+                <div className="lr-tags">{l.tags.slice(0, 2).map((t) => <Tag key={t} text={t} />)}</div>
+                <StatusPill status={l.status} />
+                <span className="lr-arrow"><Icon name="chevron-right" size={16} /></span>
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
