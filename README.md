@@ -1,0 +1,106 @@
+# 网球教练工作台 · tennis-coach-workbench
+
+> 个人教学知识工作台（v1 界面原型）——把「课后教案生产 → 反馈沉淀 → 知识库复核 → 学员台账」串成一条流水线。
+> 参考 Obsidian × Codex 自媒体工作台的「左菜单 + 右仪表盘 + 工作区三栏」形态，做成一个真正能打开的 Mac 桌面应用。
+
+![首页](screenshots/home.png)
+
+## 这是什么
+
+- **给谁**：个人独立网球教练（学员 10–20 人，私教为主 + 周末团课，唯一使用者是教练本人）
+- **解决什么**：
+  1. **课次工作区**：一节课一个目录，贴素材 → 一键出「教练版 + 学员版 + 知识卡候选」→ 预览里对话改稿 → 确认落盘
+  2. **知识库 + 复核窗口**：只列「待验证 / 待整理」的卡片，逐张过；确认有效前先写一句依据，状态与索引同步
+  3. **写作规则 + 卡片检索**：生成前强制读生效规则、检索相关卡片；预览底部回执「本次遵守 R-00x / 参考卡片」
+  4. **学员台账**：累计次数、最近一次课、状态等（团课 = 每位参与学员各多一条独立课次）
+- **数据在哪**：本机 Obsidian 库（`网球🎾教学`）是唯一真源，App 只做读写与校验；**本仓库原型阶段使用虚构演示数据**（阿哲、小林…全部为样例）
+- **不做什么**：排期、课消收费、场地、多教练协作、账号体系
+
+> 这是 **v1 样式原型（Style Prototype）**：交互可点、状态可改（复核 / 新建课次 / 对话改稿 / 确认落盘都在内存里演示），数据是内置示例；接入真实 Obsidian 读写与模型 Provider 是下一阶段。
+
+## 截图
+
+| 课次工作区（左素材 / 中对话改稿 / 右预览） | 复核窗口（逐张处理待验证） |
+|---|---|
+| ![课次工作区](screenshots/lesson.png) | ![复核窗口](screenshots/review.png) |
+
+| 知识库 | 学员 |
+|---|---|
+| ![知识库](screenshots/library.png) | ![学员](screenshots/students.png) |
+
+| 设置（库路径 / 模型 Provider / 技能包） | 知识采集 |
+|---|---|
+| ![设置](screenshots/settings.png) | ![知识采集](screenshots/capture.png) |
+
+## 快速运行
+
+```bash
+npm install
+npm run dev        # 浏览器预览：http://localhost:5173
+npm run build      # 类型检查 + 打包到 dist/
+npm run electron   # 以 Mac 桌面 App 启动（需先 npm run build）
+npm run electron:dev  # 开发模式：Vite + Electron 同时启动
+```
+
+- 预览页支持 hash 直达：`#home` `#lessons` `#lesson` `#students` `#library` `#capture` `#settings`，以及独立复核窗口 `#review`
+- 重新生成截图（本机已装依赖）：`node_modules/.bin/electron scripts/screenshot.cjs home=home`
+
+## 页面与结构
+
+```
+桌面 App
+├── 左侧导航（深绿）  首页 / 课次 / 学员 / 知识库 / 待复核(角标) ｜ 知识采集 / 设置
+├─�� 顶部条          面包屑 · 搜索 · 待复核 N 张（点击进复核，或右上角独立窗口）
+├── 首页            问候 + 4 个统计卡 + 最近课次卡（球场纹样封面）+ 今天重点 + 知识库分布 + 写作规则
+├── 课次列表        日期 / 主题 / 学员 / 状态 / 标签，筛选：全部 · 私教 · 团课 · 待确认
+├── 课次工作区      素材与产物 ｜ 对话改稿 ｜ 预览（学员版 / 教练版 / 知识卡）→ 确认落盘
+├── 学员            台账表（水平/初学起点/状态/累计次数/最近一次课/首次上课）+ 右侧档案与时间线
+├── 知识库          五类 + 状态筛选 + 卡片详情（来源 / 出现记录 / 五态）
+├── 待复核          独立复核窗口同款：进度点、依据必填、确认有效 / 还不确定 / 不适用（键盘 1/2/3）
+├── 知识采集        来源渠道 + 原文 → 初稿 → 确认入库
+├── 设置            库路径 / 模型 Provider（Key 存钥匙串）/ 技能包 / 版本与备份
+└── 新建课次弹窗    选学员（多选 = 团课，每人各一条课次）/ 日期 / 主题 / 素材 → 生成全套
+```
+
+### 设计语言
+
+- 纸感暖白 `#F2EFE6` + 深林绿侧栏 `#15251E` + 网球黄绿点缀 `#D6F26B` + 陶土橙
+- 标题宋体（Songti SC）、正文苹方；卡片 16px 圆角、细描边 + 轻投影
+- 课程卡封面为 CSS/SVG 球场纹样（无外部图片依赖）；界面零外部字体/图标请求，离线可用
+
+## 目录
+
+```
+tennis-coach-workbench/
+├── electron/main.cjs        主进程：窗口、IPC（打开库目录 / 选择库目录 / 独立复核窗口）
+├── electron/preload.cjs     preload 桥：window.workbench
+├── src/App.tsx              外壳与页面：首页 / 课次 / 学员 / 知识库 / 采集 / 设置 / 新建课次
+├── src/components/LessonWorkspace.tsx  三栏课次工作区
+├── src/components/Review.tsx           复核窗口（键盘 1/2/3、依据必填）
+├── src/components/ui.tsx               Icon / Avatar / CourtArt / Toast 等
+├── src/data/demo.ts         虚构演示数据（学员、8 课次、14 张知识卡、写作规则）
+├── src/styles.css           设计系统与全部样式
+├── scripts/screenshot.cjs   Electron 离屏截图（生成 screenshots/）
+├── docs/PRODUCT_v1.md       产品说明（范围、数据契约、阶段计划）
+└── screenshots/             界面截图
+```
+
+## 与真实工作台的衔接（下一阶段）
+
+| 原型里的演示 | 接入真实后 |
+|---|---|
+| `src/data/demo.ts` 内置样例 | 主进程读取 `~/Documents/Obsidian/网球🎾教学`：`学员教案/<学员>/<日期>/`、`教练规则/`、`教练知识库/` |
+| 生成 / 对话改稿为本地模拟 | 统一 Provider 接口（OpenAI 兼容 Base URL + 模型名 + Key 存 macOS Keychain）；生成前注入生效写作规则、检索 3–5 张卡片，产出后程序校验并回执 |
+| 「确认落盘」仅改内存状态 | 写 `教练版教案.md` / `教案.json` / 渲染 `.docx`（复用现有 Python 脚本，后续作为 sidecar）/ 同步知识卡与索引 / 更新学员台账；只留最终 json（不存 vN 快照） |
+| 复核窗口状态存在内存 | 写回卡片 `验证状态 / 判断依据 / 修订记录 / 更新日期`，重跑 `sync_index.py`，索引同步；不适用 → `暂不适用`（卡片保留） |
+| 无 Git | Obsidian 库可选本地 git（每次「确认落盘」自动 commit，推送到私有仓库 `tennis-teaching-vault`） |
+
+## 关联仓库
+
+- 本仓库（App 与文档）：`The6Lan/tennis-coach-workbench`
+- 教学库（**私有**，含真实学员数据）：`The6Lan/tennis-teaching-vault`
+- 已有技能包仓库：`Tennis-coach-lesson-plan` · `tennis-student-lesson-plan` · `tennis-feedback-system` · `tennis-knowledge-capture` · `Video-Studio`
+
+## License
+
+MIT

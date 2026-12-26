@@ -1,0 +1,31 @@
+{
+  "name": "tennis-coach-workbench",
+  "productName": "网球教练工作台",
+  "version": "1.0.0",
+  "private": true,
+  "description": "网球教练个人教学知识工作台（Electron + React + TypeScript）—— 教案生产、知识库沉淀与复核、学员台账",
+  "author": "The6Lan",
+  "license": "MIT",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "electron": "electron .",
+    "electron:dev": "concurrently -k \"vite --port 5173\" \"wait-on tcp:5173 && WB_DEV=1 electron .\""
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "electron": "^33.2.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3",
+    "wait-on": "^8.0.1"
+  }
+}
