@@ -16,7 +16,7 @@ export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLes
   const [todos, setTodos] = useState([
     { id: 1, text: '复核 3 张「待验证」卡片', meta: '复核窗口', done: false },
     { id: 2, text: '确认「反手引拍时机」学员版落盘', meta: '小林 · 12-24', done: false },
-    { id: 3, text: '给阿哲准备下节：发球节奏衔接', meta: '备课', done: false },
+    { id: 3, text: '给阿哲写下一份教案：发球节奏衔接', meta: '课前 · 12-27', done: false },
   ])
   const active = 5
   const locked = lessons.filter((l) => l.status === '已落盘').length
@@ -115,7 +115,7 @@ export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLes
             <div className="ring" style={{ background: `conic-gradient(#1D1D1B ${pct}%, #ECECE8 0)` }}>
               <div className="ring-in"><b>{done}/{todos.length}</b></div>
             </div>
-            <p className="ring-text">给今天留一个重点：<br />复核、落盘、备一节课。</p>
+            <p className="ring-text">给今天留一个重点：<br />复核、落盘、写下一份教案。</p>
           </div>
           <div className="plan-list">
             {todos.map((t) => (

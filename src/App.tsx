@@ -283,7 +283,7 @@ function HomePage({ cards, lessons, pending, onNew, onGo, onOpenLesson }: {
   const [todos, setTodos] = useState([
     { id: 1, text: '复核 3 张「待验证」卡片', meta: '复核窗口', done: false },
     { id: 2, text: '确认「反手引拍时机」学员版落盘', meta: '课次 · 小林', done: false },
-    { id: 3, text: '给阿哲准备下节：发球节奏衔接', meta: '备课', done: false },
+    { id: 3, text: '给阿哲写下一份教案：发球节奏衔接', meta: '课前 · 12-27', done: false },
   ])
   const active = demoStudents.filter((s) => s.status === '在训').length
   const locked = lessons.filter((l) => l.status === '已落盘').length
