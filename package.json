@@ -1,7 +1,7 @@
 {
   "name": "tennis-coach-workbench",
   "productName": "网球教练工作台",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "description": "网球教练个人教学知识工作台（Electron + React + TypeScript）—— 教案生产、知识库沉淀与复核、学员台账",
   "author": "The6Lan",

@@ -151,10 +151,10 @@ export default function LessonWorkspace({ lesson, student, cards, onBack, onStat
   return (
     <div className="page lesson-ws fade-in">
       <div className="ws-head">
-        <button className="icon-btn" onClick={onBack} aria-label="返回课次列表"><Icon name="arrow-left" /></button>
+        <button className="icon-btn" onClick={onBack} aria-label="返回教案列表"><Icon name="arrow-left" /></button>
         <div className="ws-head-main">
           <div className="eyebrow-row">
-            <span className="eyebrow">课次工作区</span>
+            <span className="eyebrow">教案工作区</span>
             <StatusPill status={lesson.status} />
             <span className="ws-path">学员教案/{student.name}/{lesson.date}/</span>
           </div>
@@ -208,14 +208,14 @@ export default function LessonWorkspace({ lesson, student, cards, onBack, onStat
           ) : null}
           <div className="ws-tip">
             <Icon name="library" size={15} />
-            <span>卡片与规则写在 <span className="mono">教学分析与改进/</span>，不随课次搬动。</span>
+            <span>卡片与规则写在 <span className="mono">教学分析与改进/</span>，不随教案搬动。</span>
           </div>
         </aside>
 
         <section className="card ws-chat">
           <div className="card-head">
             <span className="card-title"><Icon name="sparkles" size={15} /> 对话改稿</span>
-            <span className="muted small">同一课次 · 不新开会话</span>
+            <span className="muted small">同一教案 · 不新开会话</span>
           </div>
           <div className="chat-scroll">
             {messages.map((m, i) => (

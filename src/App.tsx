@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { CardStatus, KnowledgeCard, Lesson, Student, StudentStatus, categories } from './data/demo'
 import {
   Dataset, cardById, getDataset, getStudents, pendingReviewCount, setDataset, studentById,
@@ -17,7 +17,7 @@ let toastSeq = 1
 
 const NAV_MAIN: { key: Page; label: string; icon: string }[] = [
   { key: 'home', label: '首页', icon: 'home' },
-  { key: 'lessons', label: '课次', icon: 'lessons' },
+  { key: 'lessons', label: '教案', icon: 'lessons' },
   { key: 'students', label: '学员', icon: 'users' },
   { key: 'library', label: '知识库', icon: 'library' },
 ]
@@ -28,7 +28,7 @@ const NAV_TOOLS: { key: Page; label: string; icon: string }[] = [
 ]
 
 const PAGE_TITLES: Record<Page, string> = {
-  home: '首页', lessons: '课次', lesson: '课次工作区', students: '学员', library: '知识库',
+  home: '首页', lessons: '教案', lesson: '教案工作区', students: '学员', library: '知识库',
   review: '待复核', capture: '知识采集', video: '视频转化', settings: '设置',
 }
 
@@ -186,7 +186,7 @@ export default function App() {
     commit({ lessons: [...created, ...getDataset().lessons] })
     setModalOpen(false)
     if (created.length) openLesson(created[0].id)
-    toast(isGroup ? `已为 ${studentIds.length} 名学员各建一条课次（团课 · 同内容仅姓名不同）` : '已创建课次，正在生成全套（演示）')
+    toast(isGroup ? `已为 ${studentIds.length} 名学员各建一条教案（团课 · 同内容仅姓名不同）` : '已创建教案，正在生成全套（演示）')
   }
 
   const activeLesson = lessons.find((l) => l.id === lessonId) ?? lessons[0]
@@ -261,7 +261,7 @@ export default function App() {
             <div className="vault-top"><span className={`live-dot ${ds.source === 'vault' ? '' : 'off'}`} />本地 Obsidian 库{ds.source === 'vault' ? ' · 只读' : ''}</div>
             <div className="vault-name"><Icon name="folder" size={14} /> {vaultName}</div>
             <div className="vault-meta">
-              {ds.source === 'vault' ? '真实数据' : loadState === 'loading' ? '加载真实库…' : '演示数据（未接入库）'} · {lessons.length} 课次 · {cards.length} 卡片
+              {ds.source === 'vault' ? '真实数据' : loadState === 'loading' ? '加载真实库…' : '演示数据（未接入库）'} · {lessons.length} 教案 · {cards.length} 卡片
             </div>
           </div>
           <div className="profile">
@@ -285,7 +285,7 @@ export default function App() {
           <div className="topbar-right">
             <div className="search-pill">
               <Icon name="search" size={15} />
-              <span>搜索课次、学员、卡片…</span>
+              <span>搜索教案、学员、卡片…</span>
               <kbd>⌘K</kbd>
             </div>
             <button className="pending-pill" title="去知识库的「待复核」面板" onClick={() => go('library')}>
@@ -358,7 +358,7 @@ export default function App() {
   )
 }
 
-/* ------------------------------- 课次列表 ------------------------------- */
+/* ------------------------------- 教案列表 ------------------------------- */
 
 const REQUIRED_KINDS = ['素材', '教练版', '底稿', '学员版'] as const
 const KIND_LABEL: Record<string, string> = { '素材': '原始素材', '教练版': '教练版教案', '底稿': '学员版 json', '学员版': '学员版 docx' }
@@ -376,6 +376,29 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
   const qView = new URLSearchParams(window.location.search).get('view') as ViewMode | null
   const [view, setView] = useState<ViewMode>(qView && VIEW_MODES.some((v) => v.key === qView) ? qView : 'student')
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  // 鼠标悬停在教案行上 ~150ms 后，在行下方（放不下则上方）弹出「总结」预览
+  const [hover, setHover] = useState<{ lesson: Lesson; top: number; left: number; up: boolean } | null>(null)
+  const hoverTimer = useRef<number | null>(null)
+  const hideHover = () => {
+    if (hoverTimer.current) window.clearTimeout(hoverTimer.current)
+    setHover(null)
+  }
+  const showHover = (l: Lesson, el: HTMLElement) => {
+    if (hoverTimer.current) window.clearTimeout(hoverTimer.current)
+    hoverTimer.current = window.setTimeout(() => {
+      const r = el.getBoundingClientRect()
+      const w = 372
+      const left = Math.max(12, Math.min(r.left + 24, window.innerWidth - w - 16))
+      const up = r.bottom + 230 > window.innerHeight && r.top > 240
+      setHover({ lesson: l, top: up ? r.top - 8 : r.bottom + 8, left, up })
+    }, 150)
+  }
+  const hoverHandlers = (l: Lesson) => ({
+    onMouseEnter: (e: React.MouseEvent<HTMLElement>) => showHover(l, e.currentTarget),
+    onMouseLeave: hideHover,
+    onFocus: (e: React.FocusEvent<HTMLElement>) => showHover(l, e.currentTarget),
+    onBlur: hideHover,
+  })
 
   const shown = lessons
   const byTime = [...shown].sort((a, b) => (a.date < b.date ? 1 : -1))
@@ -456,12 +479,12 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
             {isOpen ? (
               <div className="sg-body">
                 <div className="sg-col-head">
-                  <span>日期</span><span>课次主题（每节不同）</span><span>形式</span><span>{g.col4}</span><span>状态</span><span />
+                  <span>日期</span><span>教案主题（每节不同）</span><span>形式</span><span>{g.col4}</span><span>状态</span><span />
                 </div>
                 {g.items.map((l) => {
                   const [, m, d] = l.date.split('-')
                   return (
-                    <button className="sg-lesson" key={l.id} onClick={() => onOpen(l.id)}>
+                    <button className="sg-lesson" key={l.id} onClick={() => onOpen(l.id)} {...hoverHandlers(l)}>
                       <span className="sg-date"><b>{d}</b><em>{m} 月 · 2026</em></span>
                       <span className="sg-ltitle"><b>{l.title}</b><em>{l.date} · {l.duration} 分钟 · {l.tags.join(' / ')}</em></span>
                       <span><span className="lr-format">{l.format}</span></span>
@@ -476,7 +499,7 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
           </section>
         )
       })}
-      {gs.every((g) => g.items.length === 0) ? <div className="empty-soft">没有符合条件的课次。</div> : null}
+      {gs.every((g) => g.items.length === 0) ? <div className="empty-soft">没有符合条件的教案。</div> : null}
     </div>
   )
 
@@ -485,20 +508,20 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
       <div className="home-head">
         <div>
           <div className="eyebrow">教学工作流</div>
-          <h1 className="h-serif home-title">课次</h1>
+          <h1 className="h-serif home-title">教案</h1>
           <p className="sub">
-            一个课次一个目录 <span className="mono">学员教案/&lt;学员&gt;/&lt;日期&gt;/</span>；右上可切<strong>按学员 / 按时间 / 按完整度 / 按知识产出</strong>四种看法。
+            一个教案一个目录 <span className="mono">学员教案/&lt;学员&gt;/&lt;日期&gt;/</span>；右上可切<strong>按学员 / 按时间 / 按完整度 / 按知识产出</strong>四种看法。
             行里的标题是<strong>那节课的教学主题</strong>（每节不同），点进去看这节课的记录、教案与知识卡。
           </p>
         </div>
         <div className="home-actions">
-          <button className="btn primary" onClick={onNew}><Icon name="plus" size={15} />新建课次</button>
+          <button className="btn primary" onClick={onNew}><Icon name="plus" size={15} />新建教案</button>
         </div>
       </div>
 
       <div className="view-bar">
         <span className="muted small">{shown.length} 节课</span>
-        <div className="view-toggle" role="tablist" aria-label="课次视图">
+        <div className="view-toggle" role="tablist" aria-label="教案视图">
           {VIEW_MODES.map((v) => (
             <button key={v.key} title={v.title} className={view === v.key ? 'on' : ''} onClick={() => switchView(v.key)}>{v.label}</button>
           ))}
@@ -528,7 +551,7 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
                       <StatusPill status={st.status} />
                     </div>
                     <div className="sg-sub">
-                      {last ? `最近一次课 ${last}` : '还没有课次记录'}
+                      {last ? `最近一次课 ${last}` : '还没有教案记录'}
                       {items.length ? ` · 共 ${items.length} 节` : ''}
                     </div>
                   </div>
@@ -538,12 +561,12 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
                 {isOpen && items.length ? (
                   <div className="sg-body">
                     <div className="sg-col-head">
-                      <span>日期</span><span>课次主题（每节不同）</span><span>形式</span><span>产物</span><span>状态</span><span />
+                      <span>日期</span><span>教案主题（每节不同）</span><span>形式</span><span>产物</span><span>状态</span><span />
                     </div>
                     {items.map((l) => {
                       const [, m, d] = l.date.split('-')
                       return (
-                        <button className="sg-lesson" key={l.id} onClick={() => onOpen(l.id)}>
+                        <button className="sg-lesson" key={l.id} onClick={() => onOpen(l.id)} {...hoverHandlers(l)}>
                           <span className="sg-date"><b>{d}</b><em>{m} 月 · 2026</em></span>
                           <span className="sg-ltitle"><b>{l.title}</b><em>{l.date} · {l.duration} 分钟 · {l.tags.join(' / ')}</em></span>
                           <span><span className="lr-format">{l.format}</span></span>
@@ -556,7 +579,7 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
                   </div>
                 ) : null}
                 {isOpen && !items.length ? (
-                  <div className="sg-empty">这位学员还没有课次；点右上角「新建课次」开始。</div>
+                  <div className="sg-empty">这位学员还没有教案；点右上角「新建教案」开始。</div>
                 ) : null}
               </section>
             )
@@ -573,7 +596,7 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
             const st = studentById(l.studentId)
             const [y, m, d] = l.date.split('-')
             return (
-              <button className="lesson-row" key={l.id} onClick={() => onOpen(l.id)}>
+              <button className="lesson-row" key={l.id} onClick={() => onOpen(l.id)} {...hoverHandlers(l)}>
                 <div className="lr-date"><span className="lr-day">{d}</span><span className="lr-ym">{m} 月 · {y}</span></div>
                 <div className="lr-main">
                   <div className="lr-title">{l.title} <span className="lr-format">{l.format}</span></div>
@@ -592,6 +615,28 @@ function LessonsPage({ lessons, onOpen, onNew }: { lessons: Lesson[]; onOpen: (i
           })}
         </div>
       ) : null}
+
+      {hover ? (() => {
+        const l = hover.lesson
+        const st = studentById(l.studentId)
+        const sum = l.studentDoc?.summary
+        return (
+          <div className={`lesson-pop ${hover.up ? 'up' : ''}`} style={{ left: hover.left, top: hover.top }} role="tooltip">
+            <div className="lp-head">
+              <b>{l.title}</b>
+              <span>{st?.name}{st?.name ? ' · ' : ''}{l.date}{l.format ? ` · ${l.format}` : ''}</span>
+            </div>
+            <div className="lp-label">今天练什么（教案开头的总结）</div>
+            <p className="lp-summary">{sum || '这一节还没有写学员版总结（教案 json 里没有 summary）。'}</p>
+            {l.studentDoc?.goals?.length ? (
+              <ul className="lp-goals">
+                {l.studentDoc.goals.slice(0, 2).map((g, i) => <li key={i}>{g}</li>)}
+              </ul>
+            ) : null}
+            <div className="lp-foot">点击查看完整教案 →</div>
+          </div>
+        )
+      })() : null}
     </div>
   )
 }
@@ -652,13 +697,13 @@ function StudentsPage({ lessons, selectedId, onSelect, onOpenLesson }: {
             <div><span>累计次数</span><b>{sel.count} 次</b></div>
           </div>
           <div className="ss-lessons">
-            <div className="mini-label">课次时间线</div>
+            <div className="mini-label">教案时间线</div>
             {selLessons.length ? selLessons.map((l) => (
               <button className="ss-lesson" key={l.id} onClick={() => onOpenLesson(l.id)}>
                 <span className="dot" /><span className="ss-date">{l.date}</span><span className="ss-title">{l.title}</span>
                 <StatusPill status={l.status} />
               </button>
-            )) : <div className="empty-soft">还没有课次记录。</div>}
+            )) : <div className="empty-soft">还没有教案记录。</div>}
           </div>
           <div className="ss-edit">手工字段 · 水平 / 初学起点 / 状态 <span className="link-dis">编辑（演示）</span></div>
         </aside>
@@ -957,7 +1002,7 @@ function SettingsPage({ toast, dataset }: { toast: (t: string) => void; dataset:
         <div className="card set-card span2">
           <div className="card-head"><span className="card-title"><Icon name="folder" size={15} /> Obsidian 库（唯一数据源）</span><span className="conn-ok"><span className={`live-dot ${isVault ? '' : 'off'}`} />{isVault ? '已连接 · 只读（M1）' : '未接入真实库（演示数据）'}</span></div>
           <div className="path-row"><input readOnly value={vaultPath} /><button className="btn ghost" onClick={() => wb?.openVault?.()}>打开目录</button><button className="btn ghost" onClick={() => wb?.chooseVault?.().then((r: any) => { if (r?.ok) setVaultPath(r.vaultPath); else if (!wb) toast('浏览器预览模式下不可选目录') })}>更换…</button></div>
-          <div className="field-hint">M1 只读取该目录、不写任何文件；已读到 {dataset.lessons.length} 课次 · {dataset.students.length} 学员 · {dataset.cards.length} 卡片。课次在 <span className="mono">学员教案/&lt;学员&gt;/&lt;日期&gt;/</span>，卡片与规则在 <span className="mono">教学分析与改进/</span>。</div>
+          <div className="field-hint">M1 只读取该目录、不写任何文件；已读到 {dataset.lessons.length} 教案 · {dataset.students.length} 学员 · {dataset.cards.length} 卡片。教案在 <span className="mono">学员教案/&lt;学员&gt;/&lt;日期&gt;/</span>，卡片与规则在 <span className="mono">教学分析与改进/</span>。</div>
         </div>
 
         <div className="card set-card">
@@ -996,7 +1041,7 @@ function SettingsPage({ toast, dataset }: { toast: (t: string) => void; dataset:
   )
 }
 
-/* ------------------------------- 新建课次 ------------------------------- */
+/* ------------------------------- 新建教案 ------------------------------- */
 
 function NewLessonModal({ onClose, onCreate }: {
   onClose: () => void
@@ -1012,12 +1057,12 @@ function NewLessonModal({ onClose, onCreate }: {
     <div className="modal-mask" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <div><div className="eyebrow">新建课次</div><h2 className="h-serif modal-title">贴素材，一键出全套</h2></div>
+          <div><div className="eyebrow">新建教案</div><h2 className="h-serif modal-title">贴素材，一键出全套</h2></div>
           <button className="icon-btn" onClick={onClose}><Icon name="close" size={18} /></button>
         </div>
         <div className="modal-body">
           <div className="field">
-            <label>学员 <span className="hint">选 2 名及以上按团课处理：为每人各建一条独立课次，学员版仅姓名不同</span></label>
+            <label>学员 <span className="hint">选 2 名及以上按团课处理：为每人各建一条独立教案，学员版仅姓名不同</span></label>
             <div className="pick-row">
               {getStudents().filter((s) => s.status === '在训').map((s) => (
                 <button key={s.id} className={`pick-chip ${picked.includes(s.id) ? 'on' : ''}`} onClick={() => toggle(s.id)}>
@@ -1032,7 +1077,7 @@ function NewLessonModal({ onClose, onCreate }: {
           </div>
           <div className="field">
             <label>原始素材（口述或粘贴）</label>
-            <textarea rows={4} value={material} onChange={(e) => setMaterial(e.target.value)} placeholder="今天练了什么、学员的表现、你的判断…（演示版只会保存到课次状态里）" />
+            <textarea rows={4} value={material} onChange={(e) => setMaterial(e.target.value)} placeholder="今天练了什么、学员的表现、你的判断…（演示版只会保存到教案状态里）" />
           </div>
         </div>
         <div className="modal-foot">

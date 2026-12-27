@@ -890,3 +890,26 @@ input:focus, textarea:focus { outline: none; }
 /* 微调：视频工作区文件列表省略过长文件名 */
 .vp-grid .file-meta { min-width: 0; flex: 1; }
 .vp-grid .file-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 教案行悬停预览（v1.5.1） ---------- */
+.lesson-pop {
+  position: fixed; z-index: 80; width: 372px; max-width: calc(100vw - 24px);
+  padding: 11px 13px 10px; background: #fff; border: 1px solid #E2E2DA; border-radius: 13px;
+  box-shadow: 0 18px 44px -18px rgba(20, 20, 18, .32), 0 2px 6px rgba(20, 20, 18, .06);
+  pointer-events: none; animation: lp-in .14s ease-out;
+}
+.lesson-pop.up { animation-name: lp-in-up; }
+@keyframes lp-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes lp-in-up { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.lesson-pop::before {
+  content: ''; position: absolute; left: 26px; top: -5px; width: 9px; height: 9px;
+  background: #fff; border-left: 1px solid #E2E2DA; border-top: 1px solid #E2E2DA; transform: rotate(45deg);
+}
+.lp-head { display: flex; flex-direction: column; gap: 2px; }
+.lp-head b { font-size: 13.5px; font-weight: 600; line-height: 1.45; letter-spacing: -.005em; }
+.lp-head span { font-size: 10.8px; color: var(--muted); }
+.lp-label { margin-top: 8px; font-size: 10px; letter-spacing: .07em; color: var(--muted); }
+.lp-summary { margin: 3px 0 0; font-size: 12.3px; line-height: 1.75; color: var(--ink); white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.lp-goals { margin: 7px 0 0; padding: 7px 0 0 16px; border-top: 1px dashed var(--line); font-size: 11.3px; line-height: 1.65; color: #5A5A53; }
+.lp-goals li { margin: 1px 0; }
+.lp-foot { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 10.5px; color: var(--muted); display: flex; justify-content: flex-end; }

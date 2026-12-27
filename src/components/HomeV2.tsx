@@ -51,12 +51,12 @@ export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLes
     todos.push({
       id: `fill-${incomplete.id}`,
       text: `补齐 ${st?.name ?? ''} ${shortDate(incomplete.date)}「${incomplete.title}」缺的 ${missingOf(incomplete).join('、')}`,
-      meta: '课次 · 缺件',
+      meta: '教案 · 缺件',
     })
   }
   if (latest) {
     const st = studentById(latest.studentId)
-    todos.push({ id: `recent-${latest.id}`, text: `回顾最近一节课：${st?.name ?? ''} ${shortDate(latest.date)}「${latest.title}」`, meta: '课次 · 已落盘' })
+    todos.push({ id: `recent-${latest.id}`, text: `回顾最近一节课：${st?.name ?? ''} ${shortDate(latest.date)}「${latest.title}」`, meta: '教案 · 已落盘' })
   }
   const done = todos.filter((t) => doneMap[t.id]).length
   const pct = todos.length ? Math.round((done / todos.length) * 100) : 0
@@ -94,7 +94,7 @@ export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLes
         </div>
         <div className="hero-foot">
           <div className="hero-chips">
-            <button className="hero-chip" onClick={onNew}><Icon name="plus" size={13} />新建课次</button>
+            <button className="hero-chip" onClick={onNew}><Icon name="plus" size={13} />新建教案</button>
             <button className="hero-chip" onClick={() => onGo('library')}><Icon name="review" size={13} />复核 {pending} 张卡片</button>
             <button className="hero-chip" onClick={() => onGo('capture')}><Icon name="pen" size={13} />记一条知识</button>
           </div>
@@ -109,7 +109,7 @@ export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLes
         </div>
         <div className="metric">
           <div className="metric-n">{locked}<span className="metric-sub"> / {lessons.length}</span></div>
-          <div className="metric-l">已落盘课次</div>
+          <div className="metric-l">已落盘教案</div>
         </div>
         <div className="metric">
           <div className="metric-n">{cards.length}</div>
@@ -124,14 +124,14 @@ export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLes
       <div className="home-cols">
         <section className="panel lessons-panel">
           <div className="panel-head">
-            <h2>最近课次</h2>
-            <button className="link-btn" onClick={() => onGo('lessons')}>全部课次 <Icon name="arrow-right" size={12} /></button>
+            <h2>最近教案</h2>
+            <button className="link-btn" onClick={() => onGo('lessons')}>全部教案 <Icon name="arrow-right" size={12} /></button>
           </div>
           <div className="htable">
             <div className="htable-head">
-              <span>课次</span><span>学员</span><span>形式</span><span>产物</span><span>状态</span>
+              <span>教案</span><span>学员</span><span>形式</span><span>产物</span><span>状态</span>
             </div>
-            {recent.length === 0 ? <div className="empty-soft">库里还没有课次记录。</div> : null}
+            {recent.length === 0 ? <div className="empty-soft">库里还没有教案记录。</div> : null}
             {recent.map((l) => {
               const st = studentById(l.studentId)
               if (!st) return null
@@ -163,7 +163,7 @@ export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLes
             <p className="ring-text">给今天留一个重点：<br />复核、落盘、写下一份教案。</p>
           </div>
           <div className="plan-list">
-            {todos.length === 0 ? <div className="empty-soft">今天没有待办：没有待复核卡片，也没有缺件课次。</div> : null}
+            {todos.length === 0 ? <div className="empty-soft">今天没有待办：没有待复核卡片，也没有缺件教案。</div> : null}
             {todos.map((t) => (
               <button
                 key={t.id}
@@ -176,7 +176,7 @@ export default function HomeV2({ cards, lessons, pending, onNew, onGo, onOpenLes
               </button>
             ))}
           </div>
-          <button className="plan-add" onClick={() => onGo('lessons')}>＋ 从课次里挑一件来做</button>
+          <button className="plan-add" onClick={() => onGo('lessons')}>＋ 从教案里挑一件来做</button>
         </section>
       </div>
 
