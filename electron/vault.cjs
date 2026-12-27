@@ -362,6 +362,17 @@ function pad(n) {
   return String(n).padStart(2, '0')
 }
 
+function seqOrder(seq) {
+  if (!seq) return 0
+  const t = String(seq).replace(/[（）()]/g, '').trim()
+  if (/^\d+$/.test(t)) return Number(t)
+  const map = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }
+  if (map[t] != null) return map[t]
+  if (t.length === 2 && t[0] === '十') return 10 + (map[t[1]] || 0)
+  if (t.length === 2 && t[1] === '十') return (map[t[0]] || 0) * 10
+  return 99
+}
+
 function readStudentsAndLessons(vaultPath) {
   const lessonsRoot = path.join(vaultPath, '学员教案')
   const coachDir = path.join(vaultPath, '教学分析与改进', '教练版教案')
@@ -379,16 +390,35 @@ function readStudentsAndLessons(vaultPath) {
     if (!studentNames.includes(name)) studentNames.push(name)
   }
 
+  // 同一学员同一天可能有多节课：第 2 节起文件名带序号（二）（三）…（学员版 Skill 1.1.2 规则）
+  // 例：Sam-2026-12-17教案（二）.json / Sam-2026-12-17教案（二）.docx / Sam-2026-12-17-原始素材（二）.md
+  const SEQ = '(（[一二三四五六七八九十]+）|\\(\\d+\\))?'
+
   studentNames.forEach((name, si) => {
     const dir = path.join(lessonsRoot, name)
     const fileNames = fs.existsSync(dir) ? fs.readdirSync(dir) : []
-    const dates = new Set()
+    const coachNames = fs.existsSync(coachDir) ? fs.readdirSync(coachDir) : []
     const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const re = new RegExp(`^${esc}-(\\d{4}-\\d{2}-\\d{2})`)
-    for (const f of fileNames) {
-      const m = f.match(re)
-      if (m) dates.add(m[1])
+
+    const seqByDate = {}
+    const addSeq = (date, seq) => {
+      if (!seqByDate[date]) seqByDate[date] = new Set()
+      seqByDate[date].add(seq || '')
     }
+    const scan = (names, re) => {
+      for (const f of names) {
+        const m = f.match(re)
+        if (m) addSeq(m[1], m[2] || '')
+      }
+    }
+    // 学员目录：教案 json / docx / 原始素材（.vN.json 快照不匹配，自动忽略）
+    scan(fileNames, new RegExp(`^${esc}-(\\d{4}-\\d{2}-\\d{2})教案${SEQ}\\.json$`))
+    scan(fileNames, new RegExp(`^${esc}-(\\d{4}-\\d{2}-\\d{2})教案${SEQ}\\.docx$`))
+    scan(fileNames, new RegExp(`^${esc}-(\\d{4}-\\d{2}-\\d{2})-原始素材${SEQ}\\.md$`))
+    // 教学分析与改进/教练版教案：教练版 / 反馈记录
+    scan(coachNames, new RegExp(`^${esc}-(\\d{4}-\\d{2}-\\d{2})-教练版教案${SEQ}\\.md$`))
+    scan(coachNames, new RegExp(`^${esc}-(\\d{4}-\\d{2}-\\d{2})-反馈记录${SEQ}\\.md$`))
+
     const archiveText = readText(path.join(archiveDir, `${name}.md`))
     const archive = archiveText ? parseFrontmatter(archiveText).data : {}
 
@@ -405,66 +435,74 @@ function readStudentsAndLessons(vaultPath) {
       color: AVATAR_COLORS[si % AVATAR_COLORS.length],
     }
 
-    const sortedDates = [...dates].sort()
+    const sortedDates = Object.keys(seqByDate).sort()
     for (const date of sortedDates) {
-      const jsonPath = path.join(dir, `${name}-${date}教案.json`)
-      const docxPath = path.join(dir, `${name}-${date}教案.docx`)
-      const rawPath = path.join(dir, `${name}-${date}-原始素材.md`)
-      const coachPath = path.join(coachDir, `${name}-${date}-教练版教案.md`)
-      const fbPath = path.join(coachDir, `${name}-${date}-反馈记录.md`)
+      const seqs = [...seqByDate[date]].sort((a, b) => seqOrder(a) - seqOrder(b))
+      for (const seq of seqs) {
+        const sfx = seq || ''
+        const jsonPath = path.join(dir, `${name}-${date}教案${sfx}.json`)
+        const docxPath = path.join(dir, `${name}-${date}教案${sfx}.docx`)
+        const rawPath = path.join(dir, `${name}-${date}-原始素材${sfx}.md`)
+        const coachPath = path.join(coachDir, `${name}-${date}-教练版教案${sfx}.md`)
+        const fbPath = path.join(coachDir, `${name}-${date}-反馈记录${sfx}.md`)
 
-      const sd = readStudentDoc(jsonPath)
-      const coachText = readText(coachPath)
-      const coachMeta = coachText ? parseCoachMeta(coachText) : {}
-      const rawText = readText(rawPath)
-      const fbText = readText(fbPath)
-      const hasJson = !!sd
-      const hasDocx = fs.existsSync(docxPath)
-      const hasRaw = !!rawText
-      const hasCoach = !!coachText
+        const sd = readStudentDoc(jsonPath)
+        const coachText = readText(coachPath)
+        const coachMeta = coachText ? parseCoachMeta(coachText) : {}
+        const rawText = readText(rawPath)
+        const fbText = readText(fbPath)
+        const hasJson = !!sd
+        const hasDocx = fs.existsSync(docxPath)
+        const hasRaw = !!rawText
+        const hasCoach = !!coachText
+        if (!hasJson && !hasDocx && !hasRaw && !hasCoach && !fbText) continue
 
-      const title = (sd && sd.title) || (typeof coachMeta['主题'] === 'string' && coachMeta['主题']) || `${date} 课次`
-      const fmtRaw = typeof coachMeta['授课形式'] === 'string' ? coachMeta['授课形式'] : ''
-      const format = /团/.test(fmtRaw) ? '团课' : '私教'
-      const durM = String(coachMeta['时长'] || '').match(/(\d+)/)
-      const duration = durM ? Number(durM[1]) : 60
-      const tags = Array.isArray(coachMeta['标签']) ? coachMeta['标签'] : []
-      if (typeof coachMeta['初学起点'] === 'string' && coachMeta['初学起点'] && student.startPoint === '待补充') {
-        student.startPoint = coachMeta['初学起点']
+        const title = (sd && sd.title) || (typeof coachMeta['主题'] === 'string' && coachMeta['主题']) || `${date} 教案${sfx}`
+        const fmtRaw = typeof coachMeta['授课形式'] === 'string' ? coachMeta['授课形式'] : ''
+        const format = /团/.test(fmtRaw) ? '团课' : '私教'
+        const durM = String(coachMeta['时长'] || '').match(/(\d+)/)
+        const duration = durM ? Number(durM[1]) : 60
+        const tags = Array.isArray(coachMeta['标签']) ? coachMeta['标签'] : []
+        if (typeof coachMeta['初学起点'] === 'string' && coachMeta['初学起点'] && student.startPoint === '待补充') {
+          student.startPoint = coachMeta['初学起点']
+        }
+        if (sd && sd.coach) coachName = sd.coach
+
+        const files = [
+          { name: `${name}-${date}-原始素材${sfx}.md`, kind: '素材', ok: hasRaw },
+          { name: `${name}-${date}-教练版教案${sfx}.md`, kind: '教练版', ok: hasCoach },
+          { name: `${name}-${date}教案${sfx}.json`, kind: '底稿', ok: hasJson },
+          { name: `${name}-${date}教案${sfx}.docx`, kind: '学员版', ok: hasDocx },
+        ]
+        if (fbText) files.push({ name: `${name}-${date}-反馈记录${sfx}.md`, kind: '反馈', ok: true })
+        // 反馈记录文件存在但为空时也把文件名列出来（按需文件，不算缺件）
+        if (!fbText && fs.existsSync(fbPath)) files.push({ name: `${name}-${date}-反馈记录${sfx}.md`, kind: '反馈', ok: true })
+
+        const id = `l${lessons.length + 1}`
+        lessons.push({
+          id,
+          date,
+          seq: sfx,
+          studentId: student.id,
+          title,
+          format,
+          duration,
+          status: hasJson && hasDocx ? '已落盘' : '待确认',
+          tags,
+          files,
+          coachDoc: coachText ? parseCoachDoc(coachText) : undefined,
+          studentDoc: sd ? sd.doc : undefined,
+          rawMaterial: rawExcerpt(rawText),
+          cardIds: [], // 下面按卡片来源/出现记录回填
+          compliance: [],
+          retrieved: [],
+          feedback: fbText ? parseFeedback(fbText) : undefined,
+          _studentName: name,
+        })
+        student.count += 1
+        if (!student.firstLesson || date < student.firstLesson) student.firstLesson = date
+        if (!student.lastLesson || date > student.lastLesson) student.lastLesson = date
       }
-      if (sd && sd.coach) coachName = sd.coach
-
-      const files = [
-        { name: `${name}-${date}-原始素材.md`, kind: '素材', ok: hasRaw },
-        { name: `${name}-${date}-教练版教案.md`, kind: '教练版', ok: hasCoach },
-        { name: `${name}-${date}教案.json`, kind: '底稿', ok: hasJson },
-        { name: `${name}-${date}教案.docx`, kind: '学员版', ok: hasDocx },
-      ]
-      if (fbText) files.push({ name: `${name}-${date}-反馈记录.md`, kind: '反馈', ok: true })
-
-      const id = `l${lessons.length + 1}`
-      lessons.push({
-        id,
-        date,
-        studentId: student.id,
-        title,
-        format,
-        duration,
-        status: hasJson && hasDocx ? '已落盘' : '待确认',
-        tags,
-        files,
-        coachDoc: coachText ? parseCoachDoc(coachText) : undefined,
-        studentDoc: sd ? sd.doc : undefined,
-        rawMaterial: rawExcerpt(rawText),
-        cardIds: [], // 下面按卡片来源/出现记录回填
-        compliance: [],
-        retrieved: [],
-        feedback: fbText ? parseFeedback(fbText) : undefined,
-        _studentName: name,
-      })
-      student.count += 1
-      if (!student.firstLesson || date < student.firstLesson) student.firstLesson = date
-      if (!student.lastLesson || date > student.lastLesson) student.lastLesson = date
     }
     students.push(student)
   })

@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('workbench', {
   videoEdit: (payload) => ipcRenderer.invoke('wb:videoEdit', payload),
   videoArchive: (payload) => ipcRenderer.invoke('wb:videoArchive', payload),
   llmStatus: () => ipcRenderer.invoke('wb:llmStatus'),
+  skillsStatus: () => ipcRenderer.invoke('wb:skillsStatus'),
   openPath: (p) => ipcRenderer.invoke('wb:openPath', p),
   revealPath: (p) => ipcRenderer.invoke('wb:revealPath', p),
 })

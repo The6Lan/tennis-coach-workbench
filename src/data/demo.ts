@@ -68,6 +68,8 @@ export type LessonStatus = '已落盘' | '待确认'
 export interface Lesson {
   id: string
   date: string
+  /** 同一天同一学员的第 2 节起带序号：'（二）'、'（三）'…；第一节为空字符串 */
+  seq?: string
   studentId: string
   title: string
   format: '私教' | '团课'

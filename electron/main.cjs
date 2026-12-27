@@ -5,6 +5,7 @@ const os = require('os')
 const { readVault } = require('./vault.cjs')
 const llm = require('./llm.cjs')
 const video = require('./video.cjs')
+const skills = require('./skills.cjs')
 
 const DEFAULT_VAULT = path.join(os.homedir(), 'Documents/Obsidian/网球🎾教学')
 let mainWindow = null
@@ -129,6 +130,14 @@ const wrap = (fn) => async (...args) => {
     return { ok: false, error: String((e && e.message) || e) }
   }
 }
+
+ipcMain.handle('wb:skillsStatus', async () => {
+  try {
+    return await skills.status()
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) }
+  }
+}))
 
 ipcMain.handle('wb:videoStart', wrap(async () => {
   const r = await video.ensureServer()

@@ -159,13 +159,35 @@ export default function App() {
     commit({ lessons: getDataset().lessons.map((l) => (l.id === id ? { ...l, status } : l)) })
   }
 
-  const createLessons = (studentIds: string[], date: string, title: string) => {
+  const createStudent = (input: { name: string; level: string; startPoint: string }): Student => {
+    const palette = ['#2E6B4F', '#B4653A', '#3F5E8C', '#8A5A9E', '#A8842C', '#4A7A7E', '#7A5C3E']
+    const all = getDataset().students
+    const st: Student = {
+      id: `s-${Date.now()}`,
+      name: input.name.trim(),
+      level: input.level.trim() || '待标注',
+      startPoint: input.startPoint.trim() || '待补充',
+      status: '在训',
+      count: 0,
+      lastLesson: '',
+      firstLesson: '',
+      goal: '待补充',
+      color: palette[all.length % palette.length],
+    }
+    commit({ students: [...all, st] })
+    return st
+  }
+
+  // seqMap: 同一天同一学员已有教案时，新教案的序号后缀（'' / '（二）' / '（三）'…）
+  const createLessons = (studentIds: string[], date: string, title: string, material: string, seqMap: Record<string, string>) => {
     const isGroup = studentIds.length > 1
     const created: Lesson[] = studentIds.map((sid, i) => {
       const st = studentById(sid)
+      const seq = seqMap[sid] || ''
       return {
         id: `n-${Date.now()}-${i}`,
         date,
+        seq,
         studentId: sid,
         title,
         format: isGroup ? '团课' : '私教',
@@ -173,11 +195,12 @@ export default function App() {
         status: '待确认',
         tags: ['新生成'],
         files: [
-          { name: `${st.name}-${date}-原始素材.md`, kind: '素材', ok: true },
-          { name: `${st.name}-${date}-教练版教案.md`, kind: '教练版', ok: true },
-          { name: `${st.name}-${date}教案.json`, kind: '底稿', ok: true },
-          { name: `${st.name}-${date}教案.docx`, kind: '学员版', ok: true },
+          { name: `${st.name}-${date}-原始素材${seq}.md`, kind: '素材', ok: true },
+          { name: `${st.name}-${date}-教练版教案${seq}.md`, kind: '教练版', ok: true },
+          { name: `${st.name}-${date}教案${seq}.json`, kind: '底稿', ok: true },
+          { name: `${st.name}-${date}教案${seq}.docx`, kind: '学员版', ok: true },
         ],
+        rawMaterial: material.trim() || undefined,
         cardIds: [],
         compliance: ['R-001', 'R-003'],
         retrieved: ['k7'],
@@ -186,7 +209,12 @@ export default function App() {
     commit({ lessons: [...created, ...getDataset().lessons] })
     setModalOpen(false)
     if (created.length) openLesson(created[0].id)
-    toast(isGroup ? `已为 ${studentIds.length} 名学员各建一条教案（团课 · 同内容仅姓名不同）` : '已创建教案，正在生成全套（演示）')
+    const hasSeq = created.some((l) => l.seq)
+    toast(
+      isGroup
+        ? `已为 ${studentIds.length} 名学员各建一条教案（团课 · 同内容仅姓名不同${hasSeq ? ' · 当天已有教案的加序号（二）（三）' : ''}）`
+        : `已创建教案${created[0]?.seq ? `（当天第 2 节 · 文件名加${created[0].seq}）` : ''}，正在生成全套（演示）`,
+    )
   }
 
   const activeLesson = lessons.find((l) => l.id === lessonId) ?? lessons[0]
@@ -352,7 +380,16 @@ export default function App() {
         </div>
       </main>
 
-      {modalOpen ? <NewLessonModal onClose={() => setModalOpen(false)} onCreate={createLessons} /> : null}
+      {modalOpen ? (
+        <NewLessonModal
+          students={getStudents()}
+          lessons={lessons}
+          onClose={() => setModalOpen(false)}
+          onCreate={createLessons}
+          onCreateStudent={createStudent}
+          onOpenLesson={(id) => { setModalOpen(false); openLesson(id) }}
+        />
+      ) : null}
       {toastLayer}
     </div>
   )
@@ -982,13 +1019,27 @@ function SettingsPage({ toast, dataset }: { toast: (t: string) => void; dataset:
   const [baseUrl, setBaseUrl] = useState('')
   const [model, setModel] = useState('')
   const [key, setKey] = useState('')
+  const [skillInfo, setSkillInfo] = useState<any>(null)
   useEffect(() => {
     wb?.info?.().then((i: any) => {
       if (i?.vaultPath) setVaultPath(i.vaultPath)
       if (i?.version) setVersion(String(i.version))
     }).catch(() => {})
+    wb?.skillsStatus?.().then((r: any) => { if (r?.ok) setSkillInfo(r) }).catch(() => {})
   }, [])
   const isVault = dataset.source === 'vault'
+  const skillMap: Record<string, any> = {}
+  for (const sk of (skillInfo?.skills || [])) skillMap[sk.id] = sk
+  const coachSkill = skillMap['coach-lesson-plan']
+  const studentSkill = skillMap['student-lesson-plan']
+  const envLabel = (sk: any) => (sk?.env?.state ? (sk.env.state === 'ready' ? '环境 ready' : `环境 ${sk.env.state}`) : '')
+  const skillRows: [string, string, string, boolean][] = [
+    ['教练版教案', '七节教学记录 + 单知识点卡片（v1.0.1 起：AI 草稿默认待整理 / 环境检查 / 反馈路由内置）', coachSkill ? `v${coachSkill.version} · ${envLabel(coachSkill)}` : 'v1.0.1 · 已内置', true],
+    ['学员版教案', '五大块 docx · json 底稿 · 同日多节序号（二）（三）', studentSkill ? `v${studentSkill.version} · ${envLabel(studentSkill)}` : 'v1.1.2 · 已内置', true],
+    ['反馈路由', '写作能力类 → 教练规则 / 正向案例（已内置进教练版 references/feedback-routing.md）', '随教练版', true],
+    ['知识采集', '非课堂素材 → 同格式卡片', '待接技能包', false],
+    ['Video-Studio', '视频 / 小红书图文 → 文稿（sidecars/video-studio）', 'v1.5 · 已启用', true],
+  ]
   return (
     <div className="page fade-in">
       <div className="home-head">
@@ -1013,20 +1064,20 @@ function SettingsPage({ toast, dataset }: { toast: (t: string) => void; dataset:
         </div>
 
         <div className="card set-card">
-          <div className="card-head"><span className="card-title"><Icon name="library" size={15} /> 内置技能包</span><span className="muted small">skills/</span></div>
-          {[
-            ['教练版教案', '七节教学记录 + 卡片候选', 'v1 · 已启用'],
-            ['学员版教案', '五大块 docx · json 底稿', 'v1 · 已启用'],
-            ['反馈路由', '写作规则 / 知识库 / 正向案例', 'v1 · 已启用'],
-            ['知识采集', '非课堂素材 → 同格式卡片', 'v1 · 已启用'],
-            ['Video-Studio', '视频 / 小红书图文 → 文档', 'v2 再议'],
-          ].map(([n, d, s]) => (
+          <div className="card-head"><span className="card-title"><Icon name="library" size={15} /> 内置技能包</span><span className="muted small">sidecars/skills/ · 同步于 {skillInfo?.syncedAt || '2026-12-27'}</span></div>
+          {skillRows.map(([n, d, s, on]) => (
             <div className="skill-row" key={n}>
               <span className="skill-ic"><Icon name="book" size={15} /></span>
               <div><div className="skill-name">{n}</div><div className="skill-desc">{d}</div></div>
-              <span className={`skill-state ${s.includes('已启用') ? 'on' : 'off'}`}>{s}</span>
+              <span className={`skill-state ${on ? 'on' : 'off'}`} title={on ? '已内置' : '未接入'}>{s}</span>
             </div>
           ))}
+          {coachSkill || studentSkill ? (
+            <div className="field-hint">
+              {coachSkill ? <div>教练版 <span className="mono">{coachSkill.repo.replace('https://github.com/', '')} @ {coachSkill.commit}</span>（{coachSkill.commitDate}）</div> : null}
+              {studentSkill ? <div>学员版 <span className="mono">{studentSkill.repo.replace('https://github.com/', '')} @ {studentSkill.commit}</span>（{studentSkill.commitDate}）</div> : null}
+            </div>
+          ) : null}
         </div>
 
         <div className="card set-card">
@@ -1043,16 +1094,93 @@ function SettingsPage({ toast, dataset }: { toast: (t: string) => void; dataset:
 
 /* ------------------------------- 新建教案 ------------------------------- */
 
-function NewLessonModal({ onClose, onCreate }: {
+const SEQ_SUFFIX = ['', '（二）', '（三）', '（四）', '（五）', '（六）', '（七）', '（八）', '（九）', '（十）']
+const nextSeq = (n: number) => SEQ_SUFFIX[n] ?? `（${n + 1}）`
+// 学员称呼不能当文件夹/文件名用的字符（学员版 Skill：去掉空白与这些符号）
+const STUDENT_BAD = /[\\/:*?"<>|]/
+
+interface NewStudentInput {
+  name: string
+  level: string
+  startPoint: string
+}
+
+function NewLessonModal({ students, lessons, onClose, onCreate, onCreateStudent, onOpenLesson }: {
+  students: Student[]
+  lessons: Lesson[]
   onClose: () => void
-  onCreate: (studentIds: string[], date: string, title: string) => void
+  onCreate: (studentIds: string[], date: string, title: string, material: string, seqMap: Record<string, string>) => void
+  onCreateStudent: (input: NewStudentInput) => Student
+  onOpenLesson: (id: string) => void
 }) {
   const [picked, setPicked] = useState<string[]>([])
   const [date, setDate] = useState('2026-12-27')
   const [title, setTitle] = useState('')
   const [material, setMaterial] = useState('')
+  // 新建学员（弹窗内联）
+  const [addOpen, setAddOpen] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newLevel, setNewLevel] = useState('')
+  const [newStart, setNewStart] = useState('')
+  const [addErr, setAddErr] = useState('')
+  const [similar, setSimilar] = useState<Student | null>(null)
+  // 同一天已有教案时的选择：'edit' 改已有 / 'new' 新写一节（序号 二）
+  const [conflictMode, setConflictMode] = useState<'new' | 'edit' | null>(null)
+
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
-  const can = picked.length > 0 && title.trim().length > 0
+
+  const active = students.filter((s) => s.status === '在训' || picked.includes(s.id))
+
+  const dateLessons = lessons.filter((l) => l.date === date)
+  const conflicts = picked
+    .map((sid) => ({ st: students.find((s) => s.id === sid), list: dateLessons.filter((l) => l.studentId === sid) }))
+    .filter((c) => c.st && c.list.length > 0)
+  const conflictCount = conflicts.reduce((n, c) => n + c.list.length, 0)
+  useEffect(() => { setConflictMode(null) }, [picked.join(','), date])
+
+  const seqMap: Record<string, string> = {}
+  for (const sid of picked) {
+    const n = dateLessons.filter((l) => l.studentId === sid).length
+    seqMap[sid] = n > 0 ? nextSeq(n) : ''
+  }
+
+  const addNewStudent = (forceNew = false) => {
+    setAddErr('')
+    const name = newName.trim()
+    if (!name) { setAddErr('先填学员称呼'); return }
+    if (STUDENT_BAD.test(name)) { setAddErr('学员称呼里不能带 / \\ : * ? " < > | 这些符号'); return }
+    const exact = students.find((s) => s.name === name)
+    if (exact) {
+      setPicked((p) => (p.includes(exact.id) ? p : [...p, exact.id]))
+      setAddErr(`已有同名学员「${exact.name}」，已在上面选中`)
+      return
+    }
+    if (!forceNew) {
+      const near = students.find((s) => s.name.trim().toLowerCase() === name.toLowerCase())
+      if (near) { setSimilar(near); return }
+    }
+    const st = onCreateStudent({ name, level: newLevel, startPoint: newStart })
+    setPicked((p) => [...p, st.id])
+    setAddOpen(false); setNewName(''); setNewLevel(''); setNewStart(''); setSimilar(null)
+  }
+
+  const useSimilar = () => {
+    if (!similar) return
+    setPicked((p) => (p.includes(similar.id) ? p : [...p, similar.id]))
+    setAddOpen(false); setSimilar(null); setNewName(''); setNewLevel(''); setNewStart(''); setAddErr('')
+  }
+
+  const can = picked.length > 0 && title.trim().length > 0 && (conflicts.length === 0 || conflictMode !== null)
+
+  const submit = () => {
+    if (!can) return
+    if (conflictMode === 'edit') {
+      const target = conflicts[0]?.list[0]
+      if (target) { onOpenLesson(target.id); return }
+    }
+    onCreate(picked, date, title.trim(), material, seqMap)
+  }
+
   return (
     <div className="modal-mask" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
@@ -1064,27 +1192,91 @@ function NewLessonModal({ onClose, onCreate }: {
           <div className="field">
             <label>学员 <span className="hint">选 2 名及以上按团课处理：为每人各建一条独立教案，学员版仅姓名不同</span></label>
             <div className="pick-row">
-              {getStudents().filter((s) => s.status === '在训').map((s) => (
+              {active.map((s) => (
                 <button key={s.id} className={`pick-chip ${picked.includes(s.id) ? 'on' : ''}`} onClick={() => toggle(s.id)}>
                   <Avatar name={s.name} color={s.color} size={20} />{s.name}
                 </button>
               ))}
+              <button type="button" className={`pick-chip add ${addOpen ? 'open' : ''}`} onClick={() => { setAddOpen((v) => !v); setAddErr(''); setSimilar(null) }}>
+                <Icon name="plus" size={13} />新建学员
+              </button>
             </div>
+
+            {addOpen ? (
+              <div className="newstu-box">
+                <div className="newstu-row">
+                  <input
+                    autoFocus
+                    value={newName}
+                    onChange={(e) => { setNewName(e.target.value); setSimilar(null); setAddErr('') }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addNewStudent(false) } }}
+                    placeholder="学员称呼（必填，如 Sam）"
+                  />
+                  <input value={newLevel} onChange={(e) => setNewLevel(e.target.value)} placeholder="水平（可空）" className="short" />
+                  <input value={newStart} onChange={(e) => setNewStart(e.target.value)} placeholder="初学起点（可空，如 2026-12-01 成人初学）" />
+                </div>
+                {similar ? (
+                  <div className="newstu-confirm">
+                    <span>已有近似学员「{similar.name}」：放进已有的，还是新建「{newName.trim()}」？</span>
+                    <button type="button" className="btn ghost sm" onClick={useSimilar}>用已有 {similar.name}</button>
+                    <button type="button" className="btn primary sm" onClick={() => addNewStudent(true)}>仍新建 {newName.trim()}</button>
+                  </div>
+                ) : (
+                  <div className="newstu-actions">
+                    <span className="newstu-hint">新建后出现在「学员」里；水平 / 初学起点可留空，之后在学员档案补。</span>
+                    <button type="button" className="btn ghost sm" onClick={() => { setAddOpen(false); setAddErr(''); setSimilar(null) }}>取消</button>
+                    <button type="button" className="btn primary sm" onClick={() => addNewStudent(false)}>添加</button>
+                  </div>
+                )}
+                {addErr ? <div className="newstu-err">{addErr}</div> : null}
+              </div>
+            ) : null}
           </div>
+
           <div className="field two">
             <div><label>日期</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
             <div><label>主题</label><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="例如：正手击球点找前方" /></div>
           </div>
+
+          {conflicts.length > 0 ? (
+            <div className="same-day-box">
+              <div className="same-day-title"><Icon name="clock" size={14} /> 当天已有教案</div>
+              <div className="same-day-lines">
+                {conflicts.map((c) => (
+                  <div key={c.st!.id}>
+                    <b>{c.st!.name}</b> 在 {date} 已有一份《{c.list[0].title}》{c.list.length > 1 ? ` 等 ${c.list.length} 节` : ''}
+                  </div>
+                ))}
+              </div>
+              <div className="same-day-opts">
+                {picked.length === 1 && conflictCount === 1 ? (
+                  <>
+                    <button type="button" className={`seg-pick ${conflictMode === 'edit' ? 'on' : ''}`} onClick={() => setConflictMode('edit')}>改已有那份</button>
+                    <button type="button" className={`seg-pick ${conflictMode === 'new' ? 'on' : ''}`} onClick={() => setConflictMode('new')}>新写第 2 节（文件名加{nextSeq(conflictCount)}）</button>
+                  </>
+                ) : (
+                  <button type="button" className={`seg-pick ${conflictMode === 'new' ? 'on' : ''}`} onClick={() => setConflictMode('new')}>新写一节（已有当天教案的学员自动加序号{nextSeq(1)}）</button>
+                )}
+              </div>
+              {conflictMode === 'edit' ? <div className="same-day-note">点「生成全套」会直接打开已有的那份教案，方便你接着改。</div> : null}
+              {conflictMode === 'new' ? (
+                <div className="same-day-note">
+                  按学员版 Skill：同一天第 2 节起，json / docx / 原始素材文件名带序号，如 <span className="mono">{picked.length === 1 ? `${conflicts[0].st!.name}-${date}教案${nextSeq(conflicts[0].list.length)}.json` : '…教案（二）.json'}</span>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="field">
             <label>原始素材（口述或粘贴）</label>
-            <textarea rows={4} value={material} onChange={(e) => setMaterial(e.target.value)} placeholder="今天练了什么、学员的表现、你的判断…（演示版只会保存到教案状态里）" />
+            <textarea rows={4} value={material} onChange={(e) => setMaterial(e.target.value)} placeholder="今天练了什么、学员的表现、你的判断…（会原样保存为 原始素材.md）" />
           </div>
         </div>
         <div className="modal-foot">
           <span className="field-hint inline">生成前会强制读取生效写作规则 R-001…，并检索相关卡片</span>
           <div className="modal-foot-btns">
             <button className="btn ghost" onClick={onClose}>取消</button>
-            <button className="btn primary" disabled={!can} onClick={() => onCreate(picked, date, title.trim())}><Icon name="sparkles" size={15} />生成全套</button>
+            <button className="btn primary" disabled={!can} onClick={submit}><Icon name="sparkles" size={15} />生成全套</button>
           </div>
         </div>
       </div>

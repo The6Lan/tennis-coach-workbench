@@ -1,0 +1,25 @@
+{
+  "syncedAt": "2026-12-27",
+  "skills": [
+    {
+      "id": "coach-lesson-plan",
+      "name": "教练版教案",
+      "dir": "coach-lesson-plan",
+      "repo": "https://github.com/The6Lan/Tennis-coach-lesson-plan",
+      "version": "1.0.1",
+      "commit": "3324f15",
+      "commitDate": "2026-12-27",
+      "commitSubject": "sync coach-lesson-plan v1.0.1: 修复结构/一致性/依赖，新增环境检查与反馈路由"
+    },
+    {
+      "id": "student-lesson-plan",
+      "name": "学员版教案",
+      "dir": "student-lesson-plan",
+      "repo": "https://github.com/The6Lan/Tennis-student-lesson-plan",
+      "version": "1.1.2",
+      "commit": "bdcc39d",
+      "commitDate": "2026-12-27",
+      "commitSubject": "student-lesson-plan 1.1.2: env check & dependency manifest, README, rule clarifications (no changelog file)"
+    }
+  ]
+}

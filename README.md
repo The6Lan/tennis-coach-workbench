@@ -129,3 +129,11 @@ MIT
 - 归档：文稿 → `网球知识收集/视频知识提取/<日期>-<标题>.md`；勾选卡片 → `教学分析与改进/教练知识库/<五类>/`（待验证）+ `00-知识库索引.md` 同步 + 复核面板；可选「另存 docx」「带上抽帧图」
 - 源码：`sidecars/video-studio/`（来自 `The6Lan/Video-Studio`，同步脚本 `scripts/sync-video-studio.sh`）+ `electron/video.cjs` + `electron/llm.cjs` + `src/components/VideoStudio.tsx`
 - 文档：`docs/VIDEO_MODULE.md`；模型 Key 沿用 `~/.openclaw/openclaw.json`（K1）
+
+
+## Skill 同步（v1.5.2，2026-12-27）
+
+- `sidecars/skills/` 内置最新两套教案 Skill：教练版 `v1.0.1`（`3324f15`）、学员版 `v1.1.2`（`bdcc39d`）；`scripts/sync-skills.sh` 可重新同步，`manifest.json` 记版本
+- 新建教案弹窗支持**新建学员**（含近似名确认）与**同日已有教案**时的「改已有 / 新写第 2 节」选择；第 2 节起文件名自动带 `（二）`
+- 读库支持同日多节序号文件；设置页显示 Skill 版本与环境检查结果
+- 详细改动与待确认项见 `docs/SKILL_UPDATES.md`
