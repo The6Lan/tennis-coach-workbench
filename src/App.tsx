@@ -7,8 +7,9 @@ import { Avatar, CourtArt, Icon, StatusPill, Tag, ToastStack } from './component
 import LessonWorkspace from './components/LessonWorkspace'
 import Review from './components/Review'
 import HomeV2 from './components/HomeV2'
+import VideoStudio from './components/VideoStudio'
 
-type Page = 'home' | 'lessons' | 'lesson' | 'students' | 'library' | 'review' | 'capture' | 'settings'
+type Page = 'home' | 'lessons' | 'lesson' | 'students' | 'library' | 'review' | 'capture' | 'video' | 'settings'
 
 const wb = (window as unknown as { workbench?: any }).workbench
 
@@ -22,20 +23,22 @@ const NAV_MAIN: { key: Page; label: string; icon: string }[] = [
 ]
 const NAV_TOOLS: { key: Page; label: string; icon: string }[] = [
   { key: 'capture', label: '知识采集', icon: 'pen' },
+  { key: 'video', label: '视频转化', icon: 'video' },
   { key: 'settings', label: '设置', icon: 'settings' },
 ]
 
 const PAGE_TITLES: Record<Page, string> = {
   home: '首页', lessons: '课次', lesson: '课次工作区', students: '学员', library: '知识库',
-  review: '待复核', capture: '知识采集', settings: '设置',
+  review: '待复核', capture: '知识采集', video: '视频转化', settings: '设置',
 }
 
 export default function App() {
   // 独立窗口模式只在启动时判定一次：之后在应用内切到 #review（页内复核）不能变成独立窗口
   const [standalone] = useState(() => window.location.hash === '#review')
   const hashPage = window.location.hash.replace('#', '')
-  const initialPage: Page = (['home', 'lessons', 'lesson', 'students', 'library', 'capture', 'settings'] as string[]).includes(hashPage)
-    ? (hashPage as Page) : 'home'
+  const hashBase = hashPage.split('/')[0]
+  const initialPage: Page = (['home', 'lessons', 'lesson', 'students', 'library', 'capture', 'video', 'settings'] as string[]).includes(hashBase)
+    ? (hashBase as Page) : 'home'
   const [ds, setDs] = useState<Dataset>(() => getDataset())
   const cards = ds.cards
   const lessons = ds.lessons
@@ -54,6 +57,21 @@ export default function App() {
     const next: Dataset = { ...getDataset(), ...patch }
     setDataset(next)
     setDs(next)
+  }
+
+  // 重新读库（视频归档写入后刷新：新知识卡会出现在知识库与复核面板）
+  const reloadVault = async (): Promise<boolean> => {
+    const bridge = (window as unknown as { workbench?: any }).workbench
+    if (!bridge?.loadVault) return false
+    try {
+      const res = await bridge.loadVault()
+      if (res?.ok && res.dataset) {
+        setDataset(res.dataset)
+        setDs(res.dataset)
+        return true
+      }
+    } catch { /* ignore */ }
+    return false
   }
 
   // M1：Electron 里一进来就只读加载真实 Obsidian 库（浏览器预览无桥接，继续用演示数据）
@@ -327,6 +345,8 @@ export default function App() {
           ) : null}
 
           {page === 'capture' ? <CapturePage toast={toast} onAdded={(c) => commit({ cards: [c, ...getDataset().cards] })} /> : null}
+
+          {page === 'video' ? <VideoStudio toast={toast} onVaultChanged={reloadVault} /> : null}
 
           {page === 'settings' ? <SettingsPage toast={toast} dataset={ds} /> : null}
         </div>

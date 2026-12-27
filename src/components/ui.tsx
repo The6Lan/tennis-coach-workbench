@@ -52,6 +52,8 @@ export function Icon({ name, size = 18, className = '' }: { name: string; size?:
       return <svg {...common}><rect x="4" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8" /></svg>
     case 'book':
       return <svg {...common}><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15.5H7.5A2.5 2.5 0 0 0 5 21V5.5Z" /><path d="M5 18.5A2.5 2.5 0 0 1 7.5 16H19" /></svg>
+    case 'video':
+      return <svg {...common}><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m10.3 9.2 4.7 2.8-4.7 2.8V9.2Z" /></svg>
     case 'target':
       return <svg {...common}><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3.6" /><circle cx="12" cy="12" r="0.6" fill="currentColor" /></svg>
     default:

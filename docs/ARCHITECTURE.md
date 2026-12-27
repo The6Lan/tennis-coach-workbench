@@ -78,3 +78,21 @@
 - 真实学员/教案数据只存在你的 Obsidian 库与本机备份；**不进公开仓库**（README 截图固定用演示数据 `SHOT_DEMO=1`）。
 - 模型 API Key 将只存 macOS Keychain，不写文件、不进日志。
 - `vault.cjs` 只读；任何未来写操作都走「生成预览 → 你点确认 → 写盘」且先整库备份（见需求说明书）。
+
+
+## 5. 视频转化模块（v1.5）接入方式
+
+```
+渲染层 VideoStudio.tsx ──(IPC wb:video*)──► electron/video.cjs
+                                              ├─ sidecar: /usr/bin/python3 sidecars/video-studio/studio/server.py  (127.0.0.1:8765)
+                                              │    · 复用 Video-Studio 任务 API；若独立 App 已在跑则直接复用
+                                              ├─ LLM: electron/llm.cjs（DeepSeek；Key 读 ~/.openclaw/openclaw.json，K1）
+                                              └─ 确认归档（唯一写盘）：
+                                                   Obsidian/网球知识收集/视频知识提取/*.md (+ docx/抽帧可选)
+                                                   Obsidian/教学分析与改进/教练知识库/<五类>/*.md + sync_index.py 更新索引
+                                                   → 渲染层 wb:loadVault 重读库刷新知识库/复核/首页
+```
+
+- 与教案一样：**先草稿（`~/.tennis-workbench/video/`）、后归档**；归档按钮才写 Obsidian。
+- 独立 App 仍可单独使用（同一份 `sidecars/video-studio` 源码与任务目录）。
+- 详见 `docs/VIDEO_MODULE.md`。

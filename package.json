@@ -1,7 +1,7 @@
 {
   "name": "tennis-coach-workbench",
   "productName": "网球教练工作台",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "网球教练个人教学知识工作台（Electron + React + TypeScript）—— 教案生产、知识库沉淀与复核、学员台账",
   "author": "The6Lan",
@@ -15,6 +15,7 @@
     "electron:dev": "concurrently -k \"vite --port 5173\" \"wait-on tcp:5173 && WB_DEV=1 electron .\""
   },
   "dependencies": {
+    "marked": "^15.0.12",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

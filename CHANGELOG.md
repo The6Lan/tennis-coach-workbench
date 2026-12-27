@@ -1,5 +1,34 @@
 # Changelog
 
+## v1.5.0 · 2026-12-27
+
+新增「视频转化」模块：把懒大王视频工作台的能力按网球工作台统一风格搬进来，审核改稿后归档进 Obsidian。
+
+### Added
+- 侧栏「视频转化」页（`src/components/VideoStudio.tsx`）：贴链接新建任务（B站 / YouTube / 抖音 / 小红书，一行一个）+ 任务列表（状态、步骤进度、耗时、花费，2.5 秒轮询）
+- 审核改稿工作区（三栏，与教案工作区同风格）：
+  - 左：来源信息、四步进度（下载转写 → 写稿 → 排版 → 自查）、运行日志、流水线产物、失败重试
+  - 中：对话改稿（DeepSeek，只按指令改动；快捷提示词；草稿自动保存）
+  - 右：「文稿」Markdown 预览 ｜「知识卡候选」3–5 张自动抽取，可勾选/改标题、类别、核心问题、标签、内容说明、可选字段/删除/重新生成
+  - 底部归档条：「另存 docx」「带上抽帧图」选项 +「确认归档」+ 目标目录提示
+- 确认归档写库（唯一写入口，仅按钮触发）：
+  - 文稿 → `网球知识收集/视频知识提取/<YYYY-MM-DD>-<标题>.md`（frontmatter：类型/标题/来源链接/平台/作者/时长秒/收录日期/归档文件）
+  - 勾选的知识卡 → `教学分析与改进/教练知识库/<五类>/<标题>.md`（`验证状态: 待验证`，来源指向文稿 + URL）
+  - 每张卡自动调用 `sidecars/knowledge/sync_index.py` 同步 `00-知识库索引.md`
+  - 归档后自动重读库：知识库、复核面板、首页计数即时更新；带回执面板（写出文件、索引同步状态、在访达中显示）
+- `electron/video.cjs`：sidecar 管理（探活复用 127.0.0.1:8765 / 必要时 `spawn /usr/bin/python3 studio/server.py`，补齐 PATH、清 PYTHONPATH、父进程看门狗）+ 任务 API 代理 + 草稿缓存（`~/.tennis-workbench/video/`）+ LLM 抽卡/改稿 + 归档（可选重建 docx、可选带抽帧图、删除/改写图片引用、同名去重、回执）
+- `electron/llm.cjs`：OpenAI 兼容 Chat 客户端（DeepSeek；Key 沿用 `~/.openclaw/openclaw.json` 的 `custom-api-deepseek-com`，即 K1）+ `wb:llmStatus`
+- `sidecars/video-studio/`：纳入 `The6Lan/Video-Studio` 源码（完整副本，记录上游 commit；`sidecars/UPSTREAM.md` + `scripts/sync-video-studio.sh` 同步）
+- `sidecars/knowledge/sync_index.py`：复用知识采集的索引同步脚本
+- 深链：`#video` / `#video/<jobId>` 可直达列表或某任务工作区
+- 文档：`docs/VIDEO_MODULE.md`；截图 `screenshots/video.png`
+
+### Notes
+- 流程：先写草稿（不碰库）→ 你审核改稿 → 点「确认归档」才写文件；与教案落盘同一规矩
+- 未改动独立 App「懒大王视频工作台.app」，不新增预设（P2）；两端共用同一套后端源码与任务目录
+- 已知耗时：抽候选卡约 30–90 秒（DeepSeek 推理模型）、改稿约 30–60 秒、改稿后重排 docx 约 30–60 秒
+- 依赖：`/usr/bin/python3`（python-docx/Pillow/numpy）、yt-dlp、ffmpeg、whisper-cli、feedgrab、代理 `VD_PROXY`
+
 ## v1.4.0 · 2026-12-26
 
 M1：接入真实 Obsidian 库（只读）。

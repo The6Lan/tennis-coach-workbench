@@ -14,6 +14,7 @@
   2. **知识库 + 复核窗口**：只列「待验证 / 待整理」的卡片，逐张过；确认有效前先写一句依据，状态与索引同步
   3. **写作规则 + 卡片检索**：生成前强制读生效规则、检索相关卡片；预览底部回执「本次遵守 R-00x / 参考卡片」
   4. **学员台账**：累计次数、最近一次课、状态等（团课 = 每位参与学员各多一条独立课次）
+  5. **视频转化**（v1.5）：贴 B站/YouTube/抖音/小红书链接 → 本地转写 + DeepSeek 写稿 → 对话改稿 → 确认归档进 `网球知识收集/视频知识提取/`，同时抽 3–5 张知识卡候选进知识库复核
 - **数据在哪**：本机 Obsidian 库（`网球🎾教学`）是唯一真源；Electron 壳启动时由主进程**只读**解析真实库（4 学员 / 5 课次 / 19 卡片），浏览器单独预览时退回内置演示数据（阿哲、小林…）
 - **不做什么**：排期、课消收费、场地、多教练协作、账号体系
 
@@ -30,6 +31,10 @@
 | ![知识库](screenshots/library.png) | ![学员](screenshots/students.png) |
 
 | 设置（库路径 / 模型 Provider / 技能包） | 知识采集 |
+
+| 视频转化（v1.5：贴链接 → 审改 → 归档） |
+|---|
+| ![视频转化](screenshots/video.png) |
 |---|---|
 | ![设置](screenshots/settings.png) | ![知识采集](screenshots/capture.png) |
 
@@ -115,3 +120,12 @@ MIT
 - 卡片按「来源 / 出现记录」自动挂回课次；学员的累计次数 / 最近一次课 / 首次上课自动统计
 - 启动时先读库再渲染页面；浏览器预览自动退回演示数据
 - 截图：`SHOT_DEMO=1 node_modules/.bin/electron scripts/screenshot.cjs "home=home"` 生成演示数据截图（仓库内为演示数据）；不带该变量则通过同一只读通道截真实数据，仅存本地
+
+
+## 视频转化模块（v1.5，2026-12-27）
+
+- 入口：侧栏「视频转化」；`#video` / `#video/<jobId>`
+- 流程：贴链接（B站 / YouTube / 抖音 / 小红书）→ 下载 / 本地 whisper 转写 / DeepSeek 写稿 → 三栏审核改稿（对话改稿 + 知识卡候选勾选修改）→「确认归档」
+- 归档：文稿 → `网球知识收集/视频知识提取/<日期>-<标题>.md`；勾选卡片 → `教学分析与改进/教练知识库/<五类>/`（待验证）+ `00-知识库索引.md` 同步 + 复核面板；可选「另存 docx」「带上抽帧图」
+- 源码：`sidecars/video-studio/`（来自 `The6Lan/Video-Studio`，同步脚本 `scripts/sync-video-studio.sh`）+ `electron/video.cjs` + `electron/llm.cjs` + `src/components/VideoStudio.tsx`
+- 文档：`docs/VIDEO_MODULE.md`；模型 Key 沿用 `~/.openclaw/openclaw.json`（K1）
