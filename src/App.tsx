@@ -1034,8 +1034,8 @@ function SettingsPage({ toast, dataset }: { toast: (t: string) => void; dataset:
   const studentSkill = skillMap['student-lesson-plan']
   const envLabel = (sk: any) => (sk?.env?.state ? (sk.env.state === 'ready' ? '环境 ready' : `环境 ${sk.env.state}`) : '')
   const skillRows: [string, string, string, boolean][] = [
-    ['教练版教案', '七节教学记录 + 单知识点卡片（v1.0.1 起：AI 草稿默认待整理 / 环境检查 / 反馈路由内置）', coachSkill ? `v${coachSkill.version} · ${envLabel(coachSkill)}` : 'v1.0.1 · 已内置', true],
-    ['学员版教案', '五大块 docx · json 底稿 · 同日多节序号（二）（三）', studentSkill ? `v${studentSkill.version} · ${envLabel(studentSkill)}` : 'v1.1.2 · 已内置', true],
+    ['教练版教案', '七节教学记录 + 单知识点卡片（v1.1.0：同日多节序号 --seq / AI 草稿默认待整理 / 环境检查内置）', coachSkill ? `v${coachSkill.version} · ${envLabel(coachSkill)}` : 'v1.1.0 · 已内置', true],
+    ['学员版教案', '五大块 docx · 同一个 json 最新底稿（不留 vN 快照）· 同日多节序号（二）（三）', studentSkill ? `v${studentSkill.version} · ${envLabel(studentSkill)}` : 'v1.1.3 · 已内置', true],
     ['反馈路由', '写作能力类 → 教练规则 / 正向案例（已内置进教练版 references/feedback-routing.md）', '随教练版', true],
     ['知识采集', '非课堂素材 → 同格式卡片', '待接技能包', false],
     ['Video-Studio', '视频 / 小红书图文 → 文稿（sidecars/video-studio）', 'v1.5 · 已启用', true],
