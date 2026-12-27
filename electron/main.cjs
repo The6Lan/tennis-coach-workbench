@@ -137,7 +137,7 @@ ipcMain.handle('wb:skillsStatus', async () => {
   } catch (e) {
     return { ok: false, error: String((e && e.message) || e) }
   }
-}))
+})
 
 ipcMain.handle('wb:videoStart', wrap(async () => {
   const r = await video.ensureServer()

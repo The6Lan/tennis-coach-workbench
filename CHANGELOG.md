@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.5.4 · 2026-12-28
+
+修复桌面 App 启动崩溃（导致找不到窗口）。浏览器预览不受影响。
+
+### Fixed
+- `electron/main.cjs` 的 `wb:skillsStatus` 处理器多了一个右括号（`}))` → `})`），v1.5.2 起桌面 App 启动即抛 SyntaxError，弹出「A JavaScript error occurred in the main process」对话框、主窗口不显示
+- 补齐主进程所有脚本的 `node --check` 语法校验；重新签名并更新 `/Applications/网球教练工作台.app` 内的 `main.cjs`
+
 ## v1.5.3 · 2026-12-28
 
 同步用户更新后的两套 Skill，并确认此前待定项。
